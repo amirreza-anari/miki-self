@@ -38,10 +38,38 @@ def check_setup_token(candidate):
     return bool(candidate) and hmac.compare_digest(candidate, SETUP_TOKEN)
 
 
-PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
-<title>راه‌اندازی سلف</title>
-<body style="font-family:sans-serif;max-width:520px;margin:40px auto;padding:0 16px">
-<h2>راه‌اندازی Miki Self</h2>{body}</body></html>"""
+PAGE = """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>راه‌اندازی Miki Self</title><style>
+*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;display:flex;
+align-items:center;justify-content:center;padding:24px 16px;
+font-family:Tahoma,system-ui,sans-serif;line-height:1.9;color:#e8ecf4;
+background:radial-gradient(900px 500px at 80% -10%,#2b4c7e,transparent),
+linear-gradient(160deg,#0b1220,#101a2e)}}
+.card{{width:100%;max-width:520px;background:rgba(255,255,255,.06);
+border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:32px 28px;
+box-shadow:0 24px 60px rgba(0,0,0,.45);backdrop-filter:blur(8px)}}
+h2{{margin:0 0 4px;font-size:26px}}.sub{{color:#9fb0c9;margin:0 0 20px}}
+label{{display:block;margin:14px 0 6px;color:#c7d3e8;font-size:14px}}
+input{{width:100%;padding:12px 14px;border-radius:12px;font-size:16px;
+border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);
+color:#fff;direction:ltr;text-align:left}}
+input:focus{{outline:2px solid #4da3ff;border-color:transparent}}
+button{{width:100%;margin-top:20px;padding:13px;border:0;border-radius:12px;
+font-size:16px;font-weight:700;cursor:pointer;color:#fff;
+background:linear-gradient(135deg,#2f9e44,#1971c2)}}
+button:hover{{filter:brightness(1.12)}}a{{color:#7cc0ff}}
+.note{{background:rgba(77,163,255,.12);border:1px solid rgba(77,163,255,.35);
+border-radius:12px;padding:12px 14px;font-size:14px;color:#cfe6ff}}
+.err{{background:rgba(255,90,90,.12);border:1px solid rgba(255,90,90,.4);
+border-radius:12px;padding:12px 14px;color:#ffd7d7}}
+.steps{{display:flex;gap:8px;margin:0 0 18px}}
+.steps span{{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.15)}}
+.steps span.on{{background:linear-gradient(90deg,#2f9e44,#4da3ff)}}
+ul{{padding-right:20px}}code{{direction:ltr;unicode-bidi:embed}}
+</style></head><body><main class="card">
+<h2>Miki Self</h2><p class="sub">راه‌اندازی سلف شخصی تلگرام</p>
+{body}</main></body></html>"""
 
 SETUP_FORM = """
 <p>۱) توی تلگرام به <b>@BotFather</b> پیام بده و یک ربات مدیریت بساز؛ توکنش رو اینجا بذار.<br>
@@ -104,8 +132,9 @@ class Handler(BaseHTTPRequestHandler):
                        + SETUP_FORM.format(errors=""))
         else:
             self._send(
+                "<div class=steps><span class=on></span><span></span><span></span></div>"
                 "<p><b>قدم ۱ از ۳ — شماره موبایل</b></p>"
-                "<p>کد ورودت فقط از همین سرور به سایت رسمی "
+                "<p class=note>کد ورودت فقط از همین سرور به سایت رسمی "
                 "my.telegram.org ارسال می‌شه تا api_id و api_hash "
                 "اکانت خودت ساخته بشه؛ ذخیره نمی‌شه و به هیچ ربات یا "
                 "شخص دیگه‌ای نمی‌رسه. این صفحه رو فقط با HTTPS یا "
@@ -142,6 +171,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             _pending["wizard"] = (client, phone, random_hash)
             self._send(
+                "<div class=steps><span class=on></span><span class=on></span><span></span></div>"
                 "<p><b>قدم ۲ از ۳ — کد ورود</b></p>"
                 "<p>کدی که توی تلگرامت اومد رو وارد کن:</p>"
                 '<form method="post" action="/wizard/code">'

@@ -37,21 +37,47 @@ class MyTelegramClient:
         self.opener = opener or urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(self.jar))
 
+    HEADERS = {
+        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                       "AppleWebKit/537.36 (KHTML, like Gecko) "
+                       "Chrome/126.0 Safari/537.36"),
+        "Accept": "text/html,application/xhtml+xml,application/json",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Origin": BASE,
+        "Referer": BASE + "/auth",
+        "X-Requested-With": "XMLHttpRequest",
+    }
+
     def _post(self, path, data):
         request = urllib.request.Request(
             BASE + path,
             data=urllib.parse.urlencode(data).encode(),
-            headers={"Content-Type": "application/x-www-form-urlencoded"})
+            headers={**self.HEADERS,
+                     "Content-Type": "application/x-www-form-urlencoded"})
+        try:
+            with self.opener.open(request, timeout=30) as response:
+                return response.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", "replace")[:300]
+            raise RuntimeError(
+                f"my.telegram.org پاسخ {exc.code} داد: {body}") from exc
+
+    def _get(self, path):
+        request = urllib.request.Request(BASE + path, headers=self.HEADERS)
         with self.opener.open(request, timeout=30) as response:
             return response.read().decode("utf-8", "replace")
 
-    def _get(self, path):
-        with self.opener.open(BASE + path, timeout=30) as response:
-            return response.read().decode("utf-8", "replace")
-
     def send_code(self, phone):
-        result = json.loads(self._post("/auth/send_password",
-                                       {"phone": phone}))
+        phone = re.sub(r"[\s\-()]", "", phone.strip())
+        if phone.startswith("00"):
+            phone = "+" + phone[2:]
+        raw = self._post("/auth/send_password", {"phone": phone})
+        try:
+            result = json.loads(raw)
+        except json.JSONDecodeError:
+            raise RuntimeError(
+                "پاسخ my.telegram.org قابل خواندن نبود: "
+                + raw[:300]) from None
         if "random_hash" not in result:
             raise RuntimeError(f"ارسال کد ناموفق بود: {result}")
         return result["random_hash"]
