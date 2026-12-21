@@ -1,0 +1,105 @@
+"""Management bot: owner-only inline menu + QR login for the self.
+
+The bot never asks for a phone number or login code. /login creates a
+Telegram QR-login link; the owner approves it in their own Telegram app
+(Settings -> Devices -> Link Desktop Device, or by opening the link).
+"""
+import asyncio
+
+from telethon import Button, TelegramClient, events
+
+from .config import DATA_DIR, SESSION_FILE, load_settings, save_settings
+from .secrets_store import load_secrets
+
+TOGGLES = [
+    ("enabled", "سلف"),
+    ("always_online", "همیشه آنلاین"),
+    ("clock_in_name", "ساعت نام"),
+    ("clock_in_bio", "ساعت بیو"),
+    ("auto_seen", "سین خودکار"),
+    ("offline_reply_enabled", "پاسخ آفلاین"),
+]
+
+
+def menu_buttons(settings):
+    rows = []
+    for key, label in TOGGLES:
+        state = "✅" if settings.get(key) else "⬜"
+        rows.append([Button.inline(f"{state} {label}", data=f"toggle:{key}")])
+    rows.append([Button.inline("🔐 لاگین سلف با QR", data="login")])
+    return rows
+
+
+async def run_manager():
+    secrets = load_secrets()
+    if not secrets:
+        print("ربات مدیریت: هنوز از پنل وب راه‌اندازی نشده.")
+        return
+    owner_id = secrets["owner_id"]
+    bot = TelegramClient(str(DATA_DIR / "manager_session"), secrets["api_id"],
+                         secrets["api_hash"])
+    await bot.start(bot_token=secrets["bot_token"])
+
+    def is_owner(event):
+        return event.sender_id == owner_id
+
+    @bot.on(events.NewMessage(pattern="/start"))
+    async def start(event):
+        if not is_owner(event):
+            return
+        await event.respond("🤖 پنل مدیریت سلف",
+                            buttons=menu_buttons(load_settings()))
+
+    @bot.on(events.CallbackQuery)
+    async def callback(event):
+        if not is_owner(event):
+            await event.answer("دسترسی نداری.", alert=True)
+            return
+        data = event.data.decode()
+        settings = load_settings()
+        if data.startswith("toggle:"):
+            key = data.split(":", 1)[1]
+            if key in dict(TOGGLES):
+                settings[key] = not settings.get(key)
+                save_settings(settings)
+            await event.edit("🤖 پنل مدیریت سلف",
+                             buttons=menu_buttons(settings))
+        elif data == "login":
+            await qr_login(event, secrets)
+
+    @bot.on(events.NewMessage(pattern="/login"))
+    async def login_cmd(event):
+        if is_owner(event):
+            await qr_login(event, secrets)
+
+    print("ربات مدیریت روشنه.")
+    await bot.run_until_disconnected()
+
+
+async def qr_login(event, secrets):
+    """Start QR login for the user account; owner approves in Telegram."""
+    client = TelegramClient(str(SESSION_FILE), secrets["api_id"],
+                            secrets["api_hash"])
+    await client.connect()
+    if await client.is_user_authorized():
+        me = await client.get_me()
+        await event.respond(f"✅ سلف از قبل لاگین است: {me.first_name}")
+        await client.disconnect()
+        return
+    qr = await client.qr_login()
+    await event.respond(
+        "برای لاگین سلف، این لینک رو روی گوشی‌ای که تلگرامت روشه باز کن "
+        "و تأیید کن (یا QR رو از تنظیمات ← دستگاه‌ها اسکن کن):\n"
+        f"{qr.url}\n\nاین لینک چند دقیقه اعتبار داره و فقط برای اکانت خودته.")
+    try:
+        await qr.wait(timeout=180)
+        me = await client.get_me()
+        await event.respond(f"✅ لاگین انجام شد: {me.first_name}. سلف آماده‌ست.")
+    except asyncio.TimeoutError:
+        await event.respond("⏰ لینک لاگین منقضی شد؛ دوباره /login رو بزن.")
+    finally:
+        await client.disconnect()
+
+
+if __name__ == "__main__":
+    asyncio.run(run_manager())

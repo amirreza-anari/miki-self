@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.session
+settings.json
+server_secrets.json
+.env
+data
+tests

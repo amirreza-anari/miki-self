@@ -1,0 +1,3 @@
+{$DOMAIN} {
+	reverse_proxy self:8080
+}

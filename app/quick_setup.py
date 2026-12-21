@@ -1,0 +1,109 @@
+"""Local quick setup (open source, runs on the user's own machine/server).
+
+The user types their phone number and the Telegram login code into THIS
+local program only. The code is sent solely to https://my.telegram.org
+(the official endpoint) to fetch/create their own api_id/api_hash, is
+never stored or logged, and never goes to any bot or third party.
+"""
+import http.cookiejar
+import json
+import re
+import urllib.parse
+import urllib.request
+
+BASE = "https://my.telegram.org"
+
+
+def parse_app_credentials(html_text):
+    """Extract (api_id, api_hash) from the /apps page, or (None, None)."""
+    id_match = re.search(r'for="app_id"[^>]*>.*?<strong>\s*(\d+)\s*</strong>',
+                         html_text, re.S)
+    hash_match = re.search(
+        r'for="app_hash"[^>]*>.*?<span[^>]*>\s*([0-9a-fA-F]{32})\s*</span>',
+        html_text, re.S)
+    if id_match and hash_match:
+        return int(id_match.group(1)), hash_match.group(1)
+    return None, None
+
+
+def parse_create_form_hash(html_text):
+    match = re.search(r'name="hash"\s+value="([^"]+)"', html_text)
+    return match.group(1) if match else None
+
+
+class MyTelegramClient:
+    def __init__(self, opener=None):
+        self.jar = http.cookiejar.CookieJar()
+        self.opener = opener or urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(self.jar))
+
+    def _post(self, path, data):
+        request = urllib.request.Request(
+            BASE + path,
+            data=urllib.parse.urlencode(data).encode(),
+            headers={"Content-Type": "application/x-www-form-urlencoded"})
+        with self.opener.open(request, timeout=30) as response:
+            return response.read().decode("utf-8", "replace")
+
+    def _get(self, path):
+        with self.opener.open(BASE + path, timeout=30) as response:
+            return response.read().decode("utf-8", "replace")
+
+    def send_code(self, phone):
+        result = json.loads(self._post("/auth/send_password",
+                                       {"phone": phone}))
+        if "random_hash" not in result:
+            raise RuntimeError(f"ارسال کد ناموفق بود: {result}")
+        return result["random_hash"]
+
+    def login(self, phone, random_hash, code):
+        self._post("/auth/login", {
+            "phone": phone, "random_hash": random_hash,
+            "password": code, "remember": "1",
+        })
+
+    def fetch_or_create_app(self, title="Miki Self", shortname="mikiself"):
+        page = self._get("/apps")
+        api_id, api_hash = parse_app_credentials(page)
+        if api_id:
+            return api_id, api_hash
+        form_hash = parse_create_form_hash(page)
+        if not form_hash:
+            raise RuntimeError(
+                "صفحه‌ی ساخت اپ پیدا نشد؛ شاید تلگرام موقتاً ساخت اپ رو "
+                "محدود کرده. بعداً دوباره تلاش کن یا دستی از my.telegram.org بساز.")
+        self._post("/apps/create", {
+            "hash": form_hash, "app_title": title,
+            "app_shortname": shortname, "app_url": "",
+            "app_platform": "desktop", "app_desc": "",
+        })
+        page = self._get("/apps")
+        api_id, api_hash = parse_app_credentials(page)
+        if not api_id:
+            raise RuntimeError("اپ ساخته نشد؛ تلگرام گاهی خطای عمومی می‌ده، "
+                               "چند دقیقه بعد دوباره تلاش کن.")
+        return api_id, api_hash
+
+
+def main():
+    print("راه‌اندازی سریع Miki Self")
+    print("کد ورودت فقط به سایت رسمی my.telegram.org ارسال می‌شه، "
+          "ذخیره نمی‌شه و به هیچ ربات یا شخص دیگه‌ای نمی‌رسه.\n")
+    phone = input("شماره موبایل با کد کشور (مثل +98912...): ").strip()
+    client = MyTelegramClient()
+    random_hash = client.send_code(phone)
+    code = input("کدی که توی تلگرام اومد رو اینجا وارد کن: ").strip()
+    client.login(phone, random_hash, code)
+    api_id, api_hash = client.fetch_or_create_app()
+    print(f"\n✅ api_id و api_hash اکانت خودت آماده شد (api_id: {api_id}).")
+    from .secrets_store import load_secrets, save_secrets
+    secrets = load_secrets() or {}
+    secrets.update({"api_id": api_id, "api_hash": api_hash})
+    save_secrets(secrets)
+    print("روی همین دستگاه/سرور ذخیره شد. حالا پنل وب رو باز کن و "
+          "توکن ربات مدیریت و آیدی خودت رو وارد کن؛ بعد از داخل ربات "
+          "با /login سلف رو وصل کن.")
+
+
+if __name__ == "__main__":
+    main()

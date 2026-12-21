@@ -1,0 +1,25 @@
+# VPS with your own domain: automatic HTTPS via Caddy.
+# Usage: DOMAIN=self.example.com SETUP_TOKEN=choose-a-strong-password \
+#        docker compose -f docker-compose.caddy.yml up -d
+services:
+  self:
+    image: ghcr.io/amirreza-anari/miki-self:latest
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data
+    environment:
+      PORT: "8080"
+      SETUP_TOKEN: "${SETUP_TOKEN:?set SETUP_TOKEN}"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: "${DOMAIN:?set DOMAIN}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+volumes:
+  caddy_data:

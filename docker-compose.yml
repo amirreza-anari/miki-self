@@ -1,0 +1,15 @@
+services:
+  self:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Localhost only by default: reach the panel via SSH tunnel
+      # (ssh -L 8080:localhost:8080 user@server) so the login-code step
+      # never travels over plain HTTP on the internet.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      # Optional: set your own setup token; otherwise one is printed in logs
+      # SETUP_TOKEN: "change-me"
+      PORT: "8080"

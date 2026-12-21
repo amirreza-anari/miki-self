@@ -1,0 +1,199 @@
+"""Web setup panel / first-run wizard (stdlib only).
+
+Deploy -> open the server address -> enter the one-time setup token printed
+in the server console -> Persian wizard:
+  1) phone number, 2) login code (sent by this server only to official
+     my.telegram.org to fetch/create the owner's own api_id/api_hash;
+     never stored or logged), 3) management bot token + owner ID,
+  4) QR login of the self from the management bot.
+Use HTTPS (or localhost/SSH tunnel) for the code step. After setup the
+wizard closes and the panel becomes a status page.
+"""
+import hashlib
+import hmac
+import html
+import os
+import secrets as pysecrets
+from http import cookies
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
+
+from .config import load_settings
+from .quick_setup import MyTelegramClient
+from .secrets_store import (is_configured, load_secrets, save_secrets,
+                            validate_setup)
+
+# In-memory wizard state only; the login code itself is never kept.
+_pending = {}
+
+SETUP_TOKEN = os.environ.get("SETUP_TOKEN") or pysecrets.token_urlsafe(18)
+
+
+def _cookie_value():
+    return hmac.new(SETUP_TOKEN.encode(), b"panel-session",
+                    hashlib.sha256).hexdigest()
+
+
+def check_setup_token(candidate):
+    return bool(candidate) and hmac.compare_digest(candidate, SETUP_TOKEN)
+
+
+PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<title>راه‌اندازی سلف</title>
+<body style="font-family:sans-serif;max-width:520px;margin:40px auto;padding:0 16px">
+<h2>راه‌اندازی Miki Self</h2>{body}</body></html>"""
+
+SETUP_FORM = """
+<p>۱) توی تلگرام به <b>@BotFather</b> پیام بده و یک ربات مدیریت بساز؛ توکنش رو اینجا بذار.<br>
+۲) آیدی عددی خودت رو از <b>@userinfobot</b> بگیر.<br>
+۳) برای api_id و api_hash برو به <a href="https://my.telegram.org" target="_blank">my.telegram.org</a>
+← API development tools ← یک اپ بساز و مقادیر رو اینجا وارد کن.
+کد ورود تلگرامت رو هیچ‌جا وارد نکن؛ لاگین سلف بعداً با اسکن QR از داخل ربات مدیریت انجام می‌شه.</p>
+{errors}
+<form method="post" action="/setup">
+<label>توکن ربات مدیریت<br><input name="bot_token" style="width:100%" required></label><br><br>
+<label>آیدی عددی مالک<br><input name="owner_id" style="width:100%" required></label><br><br>
+<label>api_id (اگه روی سرور از قبل تنظیم شده، خالی بذار)<br><input name="api_id" style="width:100%"></label><br><br>
+<label>api_hash (اگه روی سرور از قبل تنظیم شده، خالی بذار)<br><input name="api_hash" style="width:100%"></label><br><br>
+<button type="submit">ذخیره و اتصال ربات</button></form>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def _send(self, body, status=200, headers=None):
+        data = PAGE.format(body=body).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _authed(self):
+        jar = cookies.SimpleCookie(self.headers.get("Cookie", ""))
+        morsel = jar.get("panel")
+        return bool(morsel) and hmac.compare_digest(morsel.value,
+                                                    _cookie_value())
+
+    def do_GET(self):
+        if not self._authed():
+            self._send(
+                "<p>توکن راه‌اندازی رو که توی کنسول سرور چاپ شده وارد کن:</p>"
+                '<form method="post" action="/auth">'
+                '<input name="token" style="width:100%">'
+                "<br><br><button>ورود</button></form>")
+            return
+        if is_configured():
+            s = load_settings()
+            rows = "".join(
+                f"<li>{html.escape(k)}: {'روشن' if s.get(k) else 'خاموش'}</li>"
+                for k in ("enabled", "always_online", "clock_in_name",
+                          "clock_in_bio", "auto_seen",
+                          "offline_reply_enabled"))
+            self._send(
+                "<p>✅ ربات مدیریت وصل است. ادامه‌ی کار از داخل رباته: "
+                "به ربات مدیریت پیام بده و <b>/login</b> رو بزن تا QR لاگین سلف رو بگیری.</p>"
+                f"<ul>{rows}</ul>")
+        elif "manual=1" in self.path:
+            self._send(SETUP_FORM.format(errors=""))
+        elif (load_secrets() or {}).get("api_id"):
+            self._send("<p>✅ api_id و api_hash اکانتت آماده و روی همین "
+                       "سرور ذخیره شد. حالا ربات مدیریت رو وصل کن:</p>"
+                       + SETUP_FORM.format(errors=""))
+        else:
+            self._send(
+                "<p><b>قدم ۱ از ۳ — شماره موبایل</b></p>"
+                "<p>کد ورودت فقط از همین سرور به سایت رسمی "
+                "my.telegram.org ارسال می‌شه تا api_id و api_hash "
+                "اکانت خودت ساخته بشه؛ ذخیره نمی‌شه و به هیچ ربات یا "
+                "شخص دیگه‌ای نمی‌رسه. این صفحه رو فقط با HTTPS یا "
+                "روی سرور خودت باز کن.</p>"
+                '<form method="post" action="/wizard/phone">'
+                '<label>شماره با کد کشور (مثل +98912...)<br>'
+                '<input name="phone" style="width:100%" required></label>'
+                "<br><br><button>ارسال کد ورود</button></form>"
+                '<p><a href="/?manual=1">api_id و api_hash رو خودم دارم، '
+                "دستی وارد می‌کنم</a></p>")
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        form = {k: v[0] for k, v in parse_qs(
+            self.rfile.read(length).decode("utf-8")).items()}
+        if self.path == "/auth":
+            if check_setup_token(form.get("token", "").strip()):
+                self._send("<p>در حال انتقال…</p><script>location='/'</script>",
+                           headers={"Set-Cookie":
+                                    f"panel={_cookie_value()}; HttpOnly; Path=/"})
+            else:
+                self._send("<p>توکن اشتباه است.</p>", status=403)
+            return
+        if self.path == "/wizard/phone" and self._authed():
+            phone = form.get("phone", "").strip()
+            client = MyTelegramClient()
+            try:
+                random_hash = client.send_code(phone)
+            except Exception as exc:  # network/filtering/flood
+                self._send(f"<p>ارسال کد ناموفق بود: {html.escape(str(exc))}</p>"
+                           "<p>اگه سرور داخل ایرانه، اتصال به "
+                           "my.telegram.org ممکنه فیلتر باشه.</p>"
+                           '<p><a href="/">تلاش دوباره</a></p>', status=502)
+                return
+            _pending["wizard"] = (client, phone, random_hash)
+            self._send(
+                "<p><b>قدم ۲ از ۳ — کد ورود</b></p>"
+                "<p>کدی که توی تلگرامت اومد رو وارد کن:</p>"
+                '<form method="post" action="/wizard/code">'
+                '<input name="code" style="width:100%" required>'
+                "<br><br><button>ادامه</button></form>")
+            return
+        if self.path == "/wizard/code" and self._authed():
+            state = _pending.pop("wizard", None)
+            if not state:
+                self._send('<p>مرحله‌ی کد منقضی شده. <a href="/">از اول</a></p>',
+                           status=400)
+                return
+            client, phone, random_hash = state
+            try:
+                client.login(phone, random_hash, form.get("code", "").strip())
+                api_id, api_hash = client.fetch_or_create_app()
+            except Exception as exc:
+                self._send(f"<p>ناموفق بود: {html.escape(str(exc))}</p>"
+                           '<p><a href="/">تلاش دوباره</a></p>', status=502)
+                return
+            secrets = load_secrets() or {}
+            secrets.update({"api_id": api_id, "api_hash": api_hash})
+            save_secrets(secrets)
+            self._send("<p>✅ api_id و api_hash اکانتت آماده شد و روی همین "
+                       "سرور ذخیره شد.</p><p><b>قدم ۳ از ۳ — ربات مدیریت</b></p>"
+                       + SETUP_FORM.format(errors=""))
+            return
+        if self.path == "/setup" and self._authed():
+            dev_api = None
+            saved = load_secrets() or {}
+            if saved.get("api_id") and saved.get("api_hash"):
+                dev_api = (saved["api_id"], saved["api_hash"])
+            elif os.environ.get("TG_API_ID") and os.environ.get("TG_API_HASH"):
+                dev_api = (os.environ["TG_API_ID"], os.environ["TG_API_HASH"])
+            clean, errors = validate_setup(form, developer_api=dev_api)
+            if errors:
+                items = "".join(f"<li>{html.escape(e)}</li>" for e in errors)
+                self._send(SETUP_FORM.format(
+                    errors=f"<ul style='color:red'>{items}</ul>"), status=400)
+                return
+            save_secrets(clean)
+            self._send("<p>✅ ذخیره شد. ربات مدیریت در حال اتصال است؛ "
+                       "به ربات پیام بده و /login رو بزن.</p>")
+            return
+        self._send("<p>یافت نشد.</p>", status=404)
+
+
+def serve(host="0.0.0.0", port=8080):
+    print(f"پنل راه‌اندازی: http://{host}:{port}")
+    print(f"توکن راه‌اندازی (فقط همین‌جا دیده می‌شه): {SETUP_TOKEN}")
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    serve(port=int(os.environ.get("PORT", "8080")))

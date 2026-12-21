@@ -1,0 +1,131 @@
+"""Pure logic for phase 1 — no Telegram calls here, so it is unit-testable."""
+from datetime import datetime, timedelta, timezone
+
+TEHRAN = timezone(timedelta(hours=3, minutes=30))
+
+# Built-in commands and their Persian/English aliases (Rexo-style).
+ALIASES = {
+    "منو": "menu", "menu": "menu",
+    "راهنما": "help", "help": "help",
+    "آنلاین": "online", "online": "online",
+    "ساعت": "clock", "clock": "clock",
+    "سین": "seen", "seen": "seen",
+    "آفلاین": "offline", "offline": "offline",
+    "پاسخ": "quick", "quick": "quick",
+    "فوروارد": "qforward", "qforward": "qforward",
+    "تسک": "task", "task": "task",
+    "وضعیت": "status", "status": "status",
+    "پیشوند": "prefix", "prefix": "prefix",
+    "خاموش": "off", "off": "off",
+    "روشن": "on", "on": "on",
+}
+
+ON_WORDS = {"روشن", "on", "فعال", "1", "true"}
+OFF_WORDS = {"خاموش", "off", "غیرفعال", "0", "false"}
+
+
+def parse_command(text, prefix=".", aliases=None):
+    """Return (command_name, args_text) if text is an owner command, else None."""
+    if not text or not text.startswith(prefix):
+        return None
+    body = text[len(prefix):].strip()
+    if not body:
+        return None
+    head, _, rest = body.partition(" ")
+    table = dict(ALIASES)
+    if aliases:
+        table.update(aliases)
+    name = table.get(head.strip().lower())
+    if name is None:
+        return None
+    return name, rest.strip()
+
+
+def parse_on_off(args):
+    word = (args or "").strip().split(" ")[0].lower() if args else ""
+    if word in ON_WORDS:
+        return True
+    if word in OFF_WORDS:
+        return False
+    return None
+
+
+def tehran_now(now=None):
+    return (now or datetime.now(timezone.utc)).astimezone(TEHRAN)
+
+
+def clock_text(now=None):
+    return tehran_now(now).strftime("%H:%M")
+
+
+def name_with_clock(base_first, base_last, now=None):
+    """Append the Tehran clock to the last name, Rexo-style."""
+    clock = clock_text(now)
+    last = f"{base_last} {clock}".strip() if base_last else clock
+    return base_first, last[:64]
+
+
+def bio_with_clock(base_bio, now=None):
+    clock = clock_text(now)
+    bio = f"{base_bio} | {clock}".strip(" |") if base_bio else clock
+    return bio[:70]
+
+
+def expand_quick_reply(text, quick_replies):
+    """If the owner typed exactly a keyword, return its expansion."""
+    if not text:
+        return None
+    return (quick_replies or {}).get(text.strip())
+
+
+def should_offline_reply(settings, last_reply_at, now=None):
+    if not settings.get("enabled") or not settings.get("offline_reply_enabled"):
+        return False
+    if last_reply_at is None:
+        return True
+    cooldown = timedelta(minutes=settings.get("offline_reply_cooldown_min", 60))
+    return (now or datetime.now(timezone.utc)) - last_reply_at >= cooldown
+
+
+def due_tasks(settings, now=None):
+    """Scheduled tasks whose time has come (one-shot or recurring)."""
+    now = now or datetime.now(timezone.utc)
+    due = []
+    for task in settings.get("scheduled_tasks", []):
+        at = task.get("at_iso")
+        if not at:
+            continue
+        try:
+            when = datetime.fromisoformat(at)
+        except ValueError:
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=TEHRAN)
+        if when <= now:
+            due.append(task)
+    return due
+
+
+def advance_task(task, now=None):
+    """After sending: reschedule recurring tasks, drop one-shot tasks."""
+    now = now or datetime.now(timezone.utc)
+    every = task.get("every_min")
+    if every:
+        task["at_iso"] = (now + timedelta(minutes=int(every))).isoformat()
+        task["last_sent_iso"] = now.isoformat()
+        return task
+    return None
+
+
+MENU_TEXT = """🤖 Miki Self — منو
+.راهنما — راهنمای کامل دستورها
+.وضعیت — وضعیت قابلیت‌ها
+.آنلاین روشن/خاموش — همیشه آنلاین
+.ساعت نام/بیو/خاموش — ساعت کنار نام یا داخل بیو
+.سین روشن/خاموش — سین خودکار
+.آفلاین روشن/خاموش — پاسخ خودکار آفلاین
+.پاسخ ثبت <کلید> = <متن> — پاسخ سریع
+.فوروارد ثبت <کلید> = <چت> — فوروارد سریع
+.تسک ثبت <دقیقه> <چت> <متن> — ارسال زمان‌بندی‌شده
+.پیشوند <حرف> — تغییر پیشوند دستورها
+.خاموش — خاموش کردن سلف (با .روشن برمی‌گرده)"""
