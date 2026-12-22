@@ -28,6 +28,7 @@ from .secrets_store import (is_configured, load_secrets, save_secrets,
 # In-memory wizard state only; the login code itself is never kept.
 _pending = {}
 _job = {}  # async wizard job: {"state": working|done|error, "error": str}
+_cancel = threading.Event()  # set by the panel cancel button
 
 
 def _create_with_retries(client, tries=96, delay=1800):
@@ -36,8 +37,11 @@ def _create_with_retries(client, tries=96, delay=1800):
     user's own server, so creation retries in the background (every
     30 min, up to 48h) without asking for another login code."""
     import time
+    _cancel.clear()
     last = None
     for attempt in range(tries):
+        if _cancel.is_set():
+            raise RuntimeError("cancelled")
         try:
             result = client.fetch_or_create_app()
             cookie = DATA_DIR / "mytelegram_cookies.txt"
@@ -46,12 +50,15 @@ def _create_with_retries(client, tries=96, delay=1800):
         except Exception as exc:
             last = exc
             _job["wizard"] = {
-                "state": "waiting",
+                "state": "waiting", "attempt": attempt + 1,
                 "error": f"تلگرام هنوز ساخت اپ رو قبول نکرده. سرور خودش "
                          f"هر ۳۰ دقیقه دوباره تلاش می‌کنه (تلاش {attempt + 1})؛ "
                          f"لازم نیست کاری بکنی. این صفحه رو بعداً رفرش کن."}
             if attempt + 1 < tries:
-                time.sleep(delay)
+                for _ in range(delay):
+                    if _cancel.is_set():
+                        raise RuntimeError("cancelled")
+                    time.sleep(1)
     raise last
 
 SETUP_TOKEN = os.environ.get("SETUP_TOKEN") or pysecrets.token_urlsafe(18)
@@ -135,6 +142,25 @@ const b=f.querySelector('button');if(b){{b.disabled=true;b.textContent='در ح�
 const first=document.querySelector('#phone')||document.querySelector('input:not([type=hidden])');
 if(first&&matchMedia('(pointer:fine)').matches)first.focus();
 </script></body></html>"""
+
+def _waiting_body():
+    job = _job.get("wizard", {})
+    attempt = job.get("attempt")
+    detail = (f" تا حالا {attempt} بار تلاش شده." if attempt else "")
+    return (
+        "<div class=steps><span class=on></span><span class=on></span><span></span></div>"
+        "<div class=steplabels><span class=on>شماره موبایل</span>"
+        "<span class=on>کد ورود</span><span>ربات مدیریت</span></div>"
+        "<p><b>در حال ساخت api_id و api_hash</b></p>"
+        "<p class=note>ورودت انجام شده و سشن روی همین سرور ذخیره‌ست، "
+        "ولی تلگرام هنوز ساخت اپ رو قبول نکرده. سرور خودش هر ۳۰ دقیقه "
+        f"دوباره تلاش می‌کنه؛ لازم نیست کد تازه‌ای بگیری.{detail} "
+        "هر وقت ساخته شد، همین صفحه قدم ۳ رو نشون می‌ده.</p>"
+        '<form method="post" action="/wizard/cancel">'
+        "<button>لغو تلاش خودکار</button></form>"
+        '<div class=alt><span>api_id و api_hash رو داری؟</span>'
+        '<a href="/?manual=1">دستی وارد کن</a></div>')
+
 
 SETUP_FORM = """
 <p>۱) توی تلگرام به <bdi dir=ltr><b>@BotFather</b></bdi> پیام بده و یک ربات مدیریت بساز؛ توکنش رو اینجا بذار.<br>
@@ -222,8 +248,7 @@ class Handler(BaseHTTPRequestHandler):
                            "صفحه خودش تازه می‌شه؛ نبندش.</p>"
                            "<script>setTimeout(()=>location.reload(),3000)</script>")
             elif job.get("state") == "waiting":
-                self._send(f"<p class=note>{html.escape(job.get('error',''))}</p>"
-                           '<p><a href="/">بازگشت به پنل</a></p>')
+                self._send(_waiting_body())
             elif job.get("state") == "error":
                 self._send(f"<p class=err>ناموفق بود: {html.escape(job.get('error',''))}</p>"
                            '<p><a href="/">تلاش دوباره</a></p>')
@@ -243,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
                 f"<ul>{rows}</ul>")
         elif "manual=1" in self.path:
             self._send('<a class=back href="/">→ بازگشت</a>' + SETUP_FORM.format(errors=""))
+        elif (DATA_DIR / "mytelegram_cookies.txt").exists() and not (load_secrets() or {}).get("api_id"):
+            self._send(_waiting_body())
         elif (load_secrets() or {}).get("api_id"):
             self._send("<p><span class=dot></span>api_id و api_hash اکانتت آماده و روی همین "
                        "سرور ذخیره شد. حالا ربات مدیریت رو وصل کن:</p>"
@@ -326,7 +353,8 @@ class Handler(BaseHTTPRequestHandler):
                     client.save_cookies()
                     api_id, api_hash = _create_with_retries(client)
                 except Exception as exc:
-                    _job["wizard"] = {"state": "error", "error": str(exc)}
+                    if str(exc) != "cancelled":
+                        _job["wizard"] = {"state": "error", "error": str(exc)}
                     return
                 secrets = load_secrets() or {}
                 secrets.update({"api_id": api_id, "api_hash": api_hash})
@@ -335,6 +363,13 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=work, daemon=True).start()
             self._send("<p>در حال انتقال…</p>"
                        "<script>location='/wizard/working'</script>")
+            return
+        if self.path == "/wizard/cancel" and self._authed():
+            _cancel.set()
+            (DATA_DIR / "mytelegram_cookies.txt").unlink(missing_ok=True)
+            _job.pop("wizard", None)
+            self._send("<p>تلاش خودکار لغو شد و سشن ذخیره‌شده پاک شد.</p>"
+                       '<p><a href="/">بازگشت به پنل</a></p>')
             return
         if self.path == "/setup" and self._authed():
             dev_api = None
@@ -365,7 +400,8 @@ def _resume_creation_retries():
         try:
             api_id, api_hash = _create_with_retries(client)
         except Exception as exc:
-            _job["wizard"] = {"state": "error", "error": str(exc)}
+            if str(exc) != "cancelled":
+                _job["wizard"] = {"state": "error", "error": str(exc)}
             return
         secrets = load_secrets() or {}
         secrets.update({"api_id": api_id, "api_hash": api_hash})
