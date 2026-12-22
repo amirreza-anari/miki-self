@@ -1,11 +1,12 @@
-"""Single entrypoint for deployment.
+"""Single entrypoint: panel immediately, then manager/self/bots.
 
-Starts the web panel immediately (setup wizard on first run), then starts
-the management bot and the self as soon as setup is complete.
+Supervisor keeps references to every task and restarts any that finish,
+logging exceptions instead of silently losing them.
 """
 import asyncio
 import os
 import threading
+import traceback
 
 from . import main as self_main
 from .bots import run_anon_bot, run_group_bot
@@ -14,20 +15,35 @@ from .panel import serve as serve_panel
 from .secrets_store import is_configured
 
 
+def _spawn(coro, name):
+    task = asyncio.create_task(coro, name=name)
+
+    def done(t):
+        if t.cancelled():
+            print(f"[{name}] لغو شد.")
+        elif t.exception():
+            print(f"[{name}] خطا:")
+            traceback.print_exception(t.exception())
+        else:
+            print(f"[{name}] تمام شد.")
+    task.add_done_callback(done)
+    return task
+
+
 async def supervisor():
-    manager_started = False
-    self_task = None
+    tasks = {}
+    factories = {
+        "manager": run_manager,
+        "anon": run_anon_bot,
+        "group": run_group_bot,
+        "self": self_main.main,
+    }
     while True:
         if is_configured():
-            if not manager_started:
-                manager_started = True
-                asyncio.create_task(run_manager())
-                asyncio.create_task(run_anon_bot())
-                asyncio.create_task(run_group_bot())
-                print("ربات مدیریت روشن شد.")
-            if self_task is None or self_task.done():
-                # Retry until the owner logs the self in from the panel.
-                self_task = asyncio.create_task(self_main.main())
+            for name, factory in factories.items():
+                task = tasks.get(name)
+                if task is None or task.done():
+                    tasks[name] = _spawn(factory(), name)
         await asyncio.sleep(10)
 
 
