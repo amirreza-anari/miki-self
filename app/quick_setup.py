@@ -39,8 +39,16 @@ def parse_create_form_hash(html_text):
 
 
 class MyTelegramClient:
-    def __init__(self, opener=None):
-        self.jar = http.cookiejar.CookieJar()
+    def __init__(self, opener=None, cookie_file=None):
+        self.cookie_file = cookie_file
+        if cookie_file:
+            self.jar = http.cookiejar.MozillaCookieJar(str(cookie_file))
+            try:
+                self.jar.load(ignore_discard=True, ignore_expires=True)
+            except Exception:
+                pass
+        else:
+            self.jar = http.cookiejar.CookieJar()
         self.opener = opener or urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(self.jar))
 
@@ -88,6 +96,15 @@ class MyTelegramClient:
         if "random_hash" not in result:
             raise RuntimeError(f"ارسال کد ناموفق بود: {result}")
         return result["random_hash"]
+
+    def save_cookies(self):
+        if self.cookie_file:
+            self.jar.save(ignore_discard=True, ignore_expires=True)
+            try:
+                import os
+                os.chmod(self.cookie_file, 0o600)
+            except OSError:
+                pass
 
     def login(self, phone, random_hash, code):
         self._post("/auth/login", {

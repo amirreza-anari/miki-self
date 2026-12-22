@@ -20,7 +20,7 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
-from .config import load_settings
+from .config import DATA_DIR, load_settings
 from .quick_setup import MyTelegramClient
 from .secrets_store import (is_configured, load_secrets, save_secrets,
                             validate_setup)
@@ -28,6 +28,31 @@ from .secrets_store import (is_configured, load_secrets, save_secrets,
 # In-memory wizard state only; the login code itself is never kept.
 _pending = {}
 _job = {}  # async wizard job: {"state": working|done|error, "error": str}
+
+
+def _create_with_retries(client, tries=96, delay=1800):
+    """Telegram often rejects app creation from datacenter IPs at first,
+    then accepts later. The my.telegram.org session cookie stays on the
+    user's own server, so creation retries in the background (every
+    30 min, up to 48h) without asking for another login code."""
+    import time
+    last = None
+    for attempt in range(tries):
+        try:
+            result = client.fetch_or_create_app()
+            cookie = DATA_DIR / "mytelegram_cookies.txt"
+            cookie.unlink(missing_ok=True)
+            return result
+        except Exception as exc:
+            last = exc
+            _job["wizard"] = {
+                "state": "waiting",
+                "error": f"تلگرام هنوز ساخت اپ رو قبول نکرده. سرور خودش "
+                         f"هر ۳۰ دقیقه دوباره تلاش می‌کنه (تلاش {attempt + 1})؛ "
+                         f"لازم نیست کاری بکنی. این صفحه رو بعداً رفرش کن."}
+            if attempt + 1 < tries:
+                time.sleep(delay)
+    raise last
 
 SETUP_TOKEN = os.environ.get("SETUP_TOKEN") or pysecrets.token_urlsafe(18)
 
@@ -196,6 +221,9 @@ class Handler(BaseHTTPRequestHandler):
                            "<p class=note>این مرحله گاهی یک دقیقه طول می‌کشه. "
                            "صفحه خودش تازه می‌شه؛ نبندش.</p>"
                            "<script>setTimeout(()=>location.reload(),3000)</script>")
+            elif job.get("state") == "waiting":
+                self._send(f"<p class=note>{html.escape(job.get('error',''))}</p>"
+                           '<p><a href="/">بازگشت به پنل</a></p>')
             elif job.get("state") == "error":
                 self._send(f"<p class=err>ناموفق بود: {html.escape(job.get('error',''))}</p>"
                            '<p><a href="/">تلاش دوباره</a></p>')
@@ -257,7 +285,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/wizard/phone" and self._authed():
             phone = (form.get("cc", "").strip() + form.get("phone", "").strip().lstrip("0"))
-            client = MyTelegramClient()
+            client = MyTelegramClient(cookie_file=DATA_DIR / "mytelegram_cookies.txt")
             _job["phone"] = {"state": "working"}
             def send():
                 try:
@@ -295,7 +323,8 @@ class Handler(BaseHTTPRequestHandler):
             def work():
                 try:
                     client.login(phone, random_hash, code)
-                    api_id, api_hash = client.fetch_or_create_app()
+                    client.save_cookies()
+                    api_id, api_hash = _create_with_retries(client)
                 except Exception as exc:
                     _job["wizard"] = {"state": "error", "error": str(exc)}
                     return
@@ -327,7 +356,26 @@ class Handler(BaseHTTPRequestHandler):
         self._send("<p>یافت نشد.</p>", status=404)
 
 
+def _resume_creation_retries():
+    cookie = DATA_DIR / "mytelegram_cookies.txt"
+    if not cookie.exists() or (load_secrets() or {}).get("api_id"):
+        return
+    def work():
+        client = MyTelegramClient(cookie_file=cookie)
+        try:
+            api_id, api_hash = _create_with_retries(client)
+        except Exception as exc:
+            _job["wizard"] = {"state": "error", "error": str(exc)}
+            return
+        secrets = load_secrets() or {}
+        secrets.update({"api_id": api_id, "api_hash": api_hash})
+        save_secrets(secrets)
+        _job["wizard"] = {"state": "done"}
+    threading.Thread(target=work, daemon=True).start()
+
+
 def serve(host="0.0.0.0", port=8080):
+    _resume_creation_retries()
     print(f"پنل راه‌اندازی: http://{host}:{port}")
     print(f"توکن راه‌اندازی (فقط همین‌جا دیده می‌شه): {SETUP_TOKEN}")
     ThreadingHTTPServer((host, port), Handler).serve_forever()
