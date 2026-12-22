@@ -24,6 +24,12 @@ def parse_app_credentials(html_text):
         html_text, re.S)
     if id_match and hash_match:
         return int(id_match.group(1)), hash_match.group(1)
+    # Fallbacks for markup variations on the same page.
+    id_match = re.search(r'app_id[^0-9]{0,80}(\d{5,})', html_text)
+    hash_match = re.search(r'app_hash[^0-9a-fA-F]{0,80}([0-9a-fA-F]{32})',
+                           html_text)
+    if id_match and hash_match:
+        return int(id_match.group(1)), hash_match.group(1)
     return None, None
 
 
@@ -114,8 +120,15 @@ class MyTelegramClient:
             if api_id:
                 return api_id, api_hash
             form_hash = parse_create_form_hash(page) or form_hash
-        detail = re.sub(r"<[^>]+>", " ", last)
-        detail = re.sub(r"\s+", " ", detail).strip()[:200]
+        cleaned = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", last,
+                         flags=re.S | re.I)
+        alert = re.search(r'class="[^"]*alert[^"]*"[^>]*>(.*?)</div>',
+                          cleaned, re.S)
+        detail = re.sub(r"<[^>]+>", " ", alert.group(1) if alert else cleaned)
+        detail = re.sub(r"\s+", " ", detail).strip()
+        if detail.startswith("App configuration"):
+            detail = ""
+        detail = detail[:200]
         raise RuntimeError(
             "اپ ساخته نشد؛ تلگرام گاهی ساخت اپ از سرور رو محدود می‌کنه. "
             "چند دقیقه بعد دوباره تلاش کن، یا از مرورگر خودت در "

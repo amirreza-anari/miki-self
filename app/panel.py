@@ -77,7 +77,7 @@ a{{color:#5eead4;text-decoration:none}}
 a:hover{{text-decoration:underline}}
 .note{{background:#161d26;border:1px solid rgba(232,237,242,.08);
 border-radius:12px;padding:16px;font-size:14px;color:#cbd5e1}}
-.err{{background:#26191b;border:1px solid rgba(240,120,120,.25);
+.err{{overflow-wrap:anywhere;background:#26191b;border:1px solid rgba(240,120,120,.25);
 border-radius:12px;padding:16px;color:#f2c4c4;font-size:15px}}
 .steps{{display:flex;gap:8px;margin:0 0 24px}}
 .steps span{{flex:1;height:4px;border-radius:2px;background:rgba(232,237,242,.12)}}
