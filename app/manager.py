@@ -55,9 +55,12 @@ async def run_manager():
     def is_owner(event):
         return event.sender_id == owner_id
 
-    @bot.on(events.NewMessage(pattern="/start"))
+    @bot.on(events.NewMessage(pattern=r"/(start|help|menu)"))
     async def start(event):
+        print(f"manager: پیام از {event.sender_id} (مالک: {owner_id})")
         if not is_owner(event):
+            await event.respond(
+                "این ربات مدیریت شخصیه و فقط برای مالکش کار می‌کنه.")
             return
         panel_url = os.environ.get("PANEL_URL", "").rstrip("/")
         if panel_url:
@@ -96,6 +99,13 @@ async def run_manager():
     async def login_cmd(event):
         if is_owner(event):
             await qr_login(event, secrets)
+
+    @bot.on(events.NewMessage(incoming=True))
+    async def any_message(event):
+        if is_owner(event) and not (event.raw_text or "").startswith("/"):
+            await event.respond(
+                "🤖 پنل مدیریت سلف — /start برای منو، /login برای لاگین QR",
+                buttons=menu_buttons(load_settings()))
 
     print("ربات مدیریت روشنه.")
     await bot.run_until_disconnected()

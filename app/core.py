@@ -45,6 +45,21 @@ ALIASES = {
     "ai": "ai", "setaikey": "setaikey",
     "ضد": "antiprofanity", "قفل": "lock",
     "جواب": "manualreply",
+    "تبدیل": "convert", "گرد": "round", "مربع": "square",
+    "واترمارک": "watermark", "فیلتر": "filter",
+    "عکس": "photopdf", "گیت": "github", "ترون": "tron",
+    "ولت": "wallet", "چک": "walletcheck",
+    "سنگ": "rps", "dooz": "dooz", "kalame": "kalame", "hokm": "hokm",
+    "استوری": "story", "کانال": "channelcmd", "فوتر": "footer",
+    "فونت": "font", "setfont": "font", "swrite": "swrite",
+    "کپی": "copy", "پیست": "paste", "کلیپ": "clip",
+    "متن": "texttool", "قافیه": "rhyme", "مناسبت": "occasions",
+    "news": "news", "شماره": "number", "getpfp": "getpfp",
+    "آهنگش": "songof", "cover": "cover", "گفتار": "tts",
+    "ویسکال": "voicechat", "پخش": "voiceplay",
+    "اسکرین": "screen", "کیفیت": "quality", "پک": "pack",
+    "درگاه": "gateway", "لوگو": "logo", "فروشگاه": "shop",
+    "استارز": "stars", "پرمیوم": "premium",
 }
 
 ON_WORDS = {"روشن", "on", "فعال", "1", "true"}

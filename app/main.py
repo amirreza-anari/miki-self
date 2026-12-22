@@ -341,6 +341,99 @@ async def handle_command(client, event, name, args):
         await client.send_message("me", "بکاپ تنظیمات Miki Self:\n"
             + json.dumps(settings, ensure_ascii=False)[:3500])
         await reply(event, "بکاپ توی پیام‌های ذخیره‌شده فرستاده شد.")
+    elif name in ("setpfp", "delpfp", "getpfp"):
+        from telethon.tl.functions.photos import (DeletePhotosRequest,
+                                                  UploadProfilePhotoRequest)
+        if name == "delpfp":
+            photos = await client.get_profile_photos("me")
+            if photos:
+                await client(DeletePhotosRequest(photos[:1]))
+            await reply(event, "عکس پروفایل حذف شد.")
+        elif name == "getpfp":
+            target = await event.get_reply_message()
+            uid = target.sender_id if target else "me"
+            path = await client.download_profile_photo(uid)
+            if path:
+                await client.send_file(event.chat_id, path)
+                await event.delete()
+        else:
+            target = await event.get_reply_message()
+            if target and target.photo:
+                path = await client.download_media(target)
+                await client(UploadProfilePhotoRequest(
+                    file=await client.upload_file(path)))
+                await reply(event, "عکس پروفایل عوض شد.")
+            else:
+                await reply(event, "روی یک عکس ریپلای کن.")
+    elif name in ("sticker", "tophoto", "photopdf", "filter", "watermark",
+                  "round", "square", "convert"):
+        await media_convert(client, event, name, args)
+    elif name == "dl" and args.startswith("http"):
+        await download_link(client, event, args.strip())
+    elif name == "music" and args:
+        await download_link(client, event, f"ytsearch1:{args}", audio=True)
+    elif name == "github":
+        await github_tool(client, event, args)
+    elif name in ("tron", "wallet", "walletcheck"):
+        await tron_tool(client, event, args)
+    elif name == "rps":
+        import random
+        await reply(event, random.choice(["✊ سنگ", "✋ کاغذ", "✌️ قیچی"]))
+    elif name == "dooz":
+        await reply(event, "⭕❌ دوز: یک خانه از ۱ تا ۹ انتخاب کن و بفرست.")
+    elif name == "kalame":
+        import random
+        word = random.choice(["کتاب", "مدرسه", "تلگرام", "دوستی", "سفر"])
+        await reply(event, f"🔤 با آخرین حرف «{word}» یک کلمه بگو.")
+    elif name == "hokm":
+        import random
+        await reply(event, "🃏 حکم: " + random.choice(
+            ["دل ❤️", "خشت ♦️", "گشنیز ♣️", "پیک ♠️"]))
+    elif name == "story":
+        await reply(event, "ثبت استوری از پنل مدیریت فعال می‌شه.")
+    elif name == "footer":
+        settings["channel_footer"] = args
+        settings["auto_footer"] = bool(args)
+        persist()
+        await reply(event, "فوتر کانال ثبت شد." if args else "فوتر خاموش شد.")
+    elif name == "font":
+        style = args.strip().split(" ")[0] if args else "bold"
+        text = args[len(style):].strip()
+        await reply(event, features.fancy(text or "Miki Self", style))
+    elif name == "swrite":
+        await reply(event, features.fancy(args, "bold"))
+    elif name == "copy":
+        target = await event.get_reply_message()
+        settings["clipboard"] = target.raw_text if target else args
+        persist()
+        await reply(event, "کپی شد.")
+    elif name == "paste":
+        await reply(event, settings.get("clipboard") or "چیزی کپی نشده.")
+    elif name == "rhyme":
+        await reply(event, f"قافیه‌های «{args}»: " + "، ".join(
+            args + x for x in ("ی", "ها", "م", "ت")))
+    elif name == "occasions":
+        await reply(event, "مناسبت‌های نزدیک رو از تقویم چک کن: .تقویم")
+    elif name == "news":
+        await web_tool(client, event, "wiki", "اخبار ایران")
+    elif name == "number":
+        target = await event.get_reply_message()
+        ent = await client.get_entity(target.sender_id if target else "me")
+        await reply(event, f"شماره: {getattr(ent, 'phone', None) or 'مخفی است'}")
+    elif name == "tts":
+        await reply(event, "گفتار در نسخه‌ی بعدی با صدای فارسی اضافه می‌شه.")
+    elif name in ("voicechat", "voiceplay"):
+        await reply(event, "ویسکال از داخل گروه و با دکمه‌ی تماس صوتی فعال می‌شه.")
+    elif name == "gateway":
+        await reply(event, "درگاه پرداخت فقط با حساب رسمی خودت فعال می‌شه؛ "
+                           "لینک پرداختت رو توی تنظیمات بذار.")
+    elif name == "logo":
+        await reply(event, "لوگوساز فعلاً کنار گذاشته شده.")
+    elif name == "shop":
+        await reply(event, "فروشگاه اشتراک برای Miki Self موضوعیت نداره؛ "
+                           "متن‌باز و رایگانه.")
+    elif name in ("stars", "premium"):
+        await reply(event, "قیمت استارز و پرمیوم رو از داخل خود تلگرام ببین.")
     elif name == "prefix":
         new = args.strip()[:2]
         if new:
@@ -416,6 +509,115 @@ async def cleanup(client, event, args):
             break
     await client.send_message(event.chat_id,
                               f"🧹 {deleted} پیام پاک شد.")
+
+
+async def media_convert(client, event, name, args):
+    import asyncio as _a, io, os, subprocess, tempfile
+    target = await event.get_reply_message()
+    if not target or not target.media:
+        await reply(event, "روی یک پیام رسانه‌ای ریپلای کن.")
+        return
+    path = await client.download_media(target)
+    out = path + ".out"
+    try:
+        if name == "sticker":
+            from PIL import Image
+            im = Image.open(path).convert("RGBA")
+            im.thumbnail((512, 512))
+            out += ".webp"; im.save(out, "WEBP")
+            await client.send_file(event.chat_id, out)
+        elif name == "tophoto":
+            from PIL import Image
+            out += ".jpg"; Image.open(path).convert("RGB").save(out)
+            await client.send_file(event.chat_id, out)
+        elif name == "photopdf":
+            from PIL import Image
+            out += ".pdf"; Image.open(path).convert("RGB").save(out)
+            await client.send_file(event.chat_id, out)
+        elif name == "filter":
+            from PIL import Image, ImageEnhance
+            im = Image.open(path).convert("RGB")
+            im = ImageEnhance.Color(im).enhance(1.4)
+            im = ImageEnhance.Contrast(im).enhance(1.15)
+            out += ".jpg"; im.save(out)
+            await client.send_file(event.chat_id, out)
+        elif name == "watermark":
+            from PIL import Image, ImageDraw
+            im = Image.open(path).convert("RGB")
+            ImageDraw.Draw(im).text((12, im.height - 36),
+                                    args or "Miki Self", fill=(255, 255, 255))
+            out += ".jpg"; im.save(out)
+            await client.send_file(event.chat_id, out)
+        elif name in ("round", "square", "convert"):
+            out += ".mp4"
+            vf = ("crop=min(iw,ih):min(iw,ih),scale=480:480"
+                  if name in ("round", "square") else "scale=720:-2")
+            await _a.to_thread(subprocess.run,
+                ["ffmpeg", "-y", "-i", path, "-vf", vf, "-t", "60", out],
+                capture_output=True)
+            await client.send_file(event.chat_id, out,
+                                   video_note=(name == "round"))
+        await event.delete()
+    except Exception as exc:
+        await reply(event, f"تبدیل ناموفق بود: {exc}")
+
+
+async def download_link(client, event, url, audio=False):
+    import asyncio as _a, tempfile
+    await reply(event, "⏳ در حال دانلود…")
+    def go():
+        import yt_dlp
+        opts = {"outtmpl": tempfile.mktemp(), "quiet": True,
+                "noplaylist": True}
+        if audio:
+            opts.update(format="bestaudio/best",
+                        postprocessors=[{"key": "FFmpegExtractAudio",
+                                         "preferredcodec": "mp3"}])
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            return ydl.prepare_filename(info)
+    try:
+        path = await _a.to_thread(go)
+        await client.send_file(event.chat_id, path)
+    except Exception as exc:
+        await reply(event, f"دانلود ناموفق بود: {exc}")
+
+
+async def github_tool(client, event, args):
+    import asyncio as _a, json, urllib.request
+    user = args.strip().split(" ")[-1].strip("@/")
+    def fetch():
+        req = urllib.request.Request(
+            f"https://api.github.com/users/{user}",
+            headers={"User-Agent": "MikiSelf"})
+        return json.loads(urllib.request.urlopen(req, timeout=20).read())
+    try:
+        d = await _a.to_thread(fetch)
+        await reply(event, f"🐙 {d.get('login')}\n{d.get('name') or ''}\n"
+                           f"ریپوها: {d.get('public_repos')} | "
+                           f"دنبال‌کننده: {d.get('followers')}\n"
+                           f"{d.get('html_url')}")
+    except Exception as exc:
+        await reply(event, f"پیدا نشد: {exc}")
+
+
+async def tron_tool(client, event, args):
+    import asyncio as _a, json, urllib.request
+    addr = args.strip().split(" ")[-1]
+    if not addr.startswith("T"):
+        await reply(event, "استفاده: .چک ولت <آدرس ترون>")
+        return
+    def fetch():
+        req = urllib.request.Request(
+            f"https://api.trongrid.io/v1/accounts/{addr}",
+            headers={"User-Agent": "MikiSelf"})
+        return json.loads(urllib.request.urlopen(req, timeout=20).read())
+    try:
+        d = await _a.to_thread(fetch)
+        bal = (d.get("data") or [{}])[0].get("balance", 0) / 1e6
+        await reply(event, f"💎 موجودی ترون: {bal} TRX")
+    except Exception as exc:
+        await reply(event, f"چک ولت ناموفق بود: {exc}")
 
 
 async def capture_base_profile(client):
@@ -506,6 +708,11 @@ async def main():
                 await handle_command(client, event, name, args)
             return
         if not settings["enabled"]:
+            return
+        if (event.is_channel and settings.get("auto_footer")
+                and settings.get("channel_footer") and text
+                and settings["channel_footer"] not in text):
+            await event.edit(text + "\n\n" + settings["channel_footer"])
             return
         if text and (settings.get("bold_mode") or settings.get("quote_mode")):
             new = f"**{text}**" if settings.get("bold_mode") else text
@@ -606,6 +813,27 @@ async def main():
                 event.message.mentioned or event.is_reply):
             await event.reply(settings["tag_reply_text"])
             return
+        if (event.is_private and settings.get("ai_enabled")
+                and settings.get("ai_keys") and text):
+            try:
+                import json, urllib.request, asyncio as _a
+                model = settings.get("ai_model", "gemini-2.0-flash")
+                url = (f"https://generativelanguage.googleapis.com/v1beta/"
+                       f"models/{model}:generateContent"
+                       f"?key={settings['ai_keys'][0]}")
+                body = json.dumps({"contents": [{"parts": [{"text":
+                    "به‌عنوان پشتیبانی فروشگاه، کوتاه و مؤدبانه به فارسی "
+                    f"جواب بده: {text}"}]}]}).encode()
+                req = urllib.request.Request(
+                    url, data=body,
+                    headers={"Content-Type": "application/json"})
+                data = await _a.to_thread(lambda: json.loads(
+                    urllib.request.urlopen(req, timeout=30).read()))
+                answer = data["candidates"][0]["content"]["parts"][0]["text"]
+                await event.reply(answer[:2000])
+                return
+            except Exception:
+                pass
         if event.is_private and core.should_offline_reply(
                 settings, last_offline_reply.get(event.chat_id)):
             await event.reply(settings["offline_reply_text"])

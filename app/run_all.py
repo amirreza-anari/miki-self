@@ -8,6 +8,7 @@ import os
 import threading
 
 from . import main as self_main
+from .bots import run_anon_bot, run_group_bot
 from .manager import run_manager
 from .panel import serve as serve_panel
 from .secrets_store import is_configured
@@ -21,6 +22,8 @@ async def supervisor():
             if not manager_started:
                 manager_started = True
                 asyncio.create_task(run_manager())
+                asyncio.create_task(run_anon_bot())
+                asyncio.create_task(run_group_bot())
                 print("ربات مدیریت روشن شد.")
             if self_task is None or self_task.done():
                 # Retry until the owner logs the self in from the panel.

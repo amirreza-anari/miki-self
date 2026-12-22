@@ -302,10 +302,10 @@ class Handler(BaseHTTPRequestHandler):
                 for k in ("enabled", "always_online", "clock_in_name",
                           "clock_in_bio", "auto_seen",
                           "offline_reply_enabled"))
-            self._send(
-                "<p><span class=dot></span>ربات مدیریت وصل است. ادامه‌ی کار از داخل رباته: "
-                "به ربات مدیریت پیام بده و <b>/login</b> رو بزن تا QR لاگین سلف رو بگیری.</p>"
-                f"<ul>{rows}</ul>"
+            status = self_status()
+            login_block = (
+                f"<p><span class=dot></span>سلف {html.escape(status)}</p>"
+                if status else
                 "<p><b>لاگین سلف با شماره و کد</b></p>"
                 "<p class=note>شماره رو بزن، کد توی تلگرامت میاد، "
                 "همین‌جا واردش کن. کد فقط به تلگرام می‌ره و ذخیره نمی‌شه.</p>"
@@ -314,7 +314,11 @@ class Handler(BaseHTTPRequestHandler):
                 '<input id=cc name="cc" type="tel" value="+98" required>'
                 '<input id=phone name="phone" type="tel" '
                 'placeholder="912 345 6789" required></div>'
-                "<button>ارسال کد ورود</button></form>" + RESET_FORM)
+                "<button>ارسال کد ورود</button></form>")
+            self._send(
+                "<p><span class=dot></span>ربات مدیریت وصل است. "
+                "ادامه‌ی کار از داخل رباته.</p>"
+                f"<ul>{rows}</ul>" + login_block + RESET_FORM)
         elif "manual=1" in self.path:
             self._send('<a class=back href="/">→ بازگشت</a>' + SETUP_FORM.format(errors=""))
         elif (DATA_DIR / "mytelegram_cookies.txt").exists() and not (load_secrets() or {}).get("api_id"):
@@ -479,6 +483,7 @@ class Handler(BaseHTTPRequestHandler):
                     '<input id=password name="password" type="password" required>'
                     "<button>ورود</button></form>")
                 return
+            _status_cache.update(at=0, text=None)
             self._send(f"<p><span class=dot></span>لاگین انجام شد: "
                        f"{html.escape(result[3:])}. سلف آماده‌ست.</p>")
             return
@@ -570,6 +575,35 @@ def _self_client():
 def _run(coro):
     import asyncio
     return asyncio.run(coro)
+
+
+_status_cache = {"at": 0, "text": None}
+
+
+def self_status():
+    """Cached login status for the panel home (checked at most 1/min)."""
+    import time
+    if time.time() - _status_cache["at"] < 60 and _status_cache["text"]:
+        return _status_cache["text"]
+    secrets = load_secrets() or {}
+    if not secrets.get("api_id"):
+        return None
+    async def go():
+        client = _self_client()
+        await client.connect()
+        try:
+            if await client.is_user_authorized():
+                me = await client.get_me()
+                return f"لاگین است: {me.first_name} (@{me.username or '—'})"
+            return None
+        finally:
+            await client.disconnect()
+    try:
+        text = _run(go())
+    except Exception:
+        text = None
+    _status_cache.update(at=time.time(), text=text)
+    return text
 
 
 def self_send_code(phone):
