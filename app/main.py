@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from telethon import TelegramClient, events
 from telethon.tl.functions.account import UpdateProfileRequest, UpdateStatusRequest
 
-from . import core
+from . import core, features
 from .config import SESSION_FILE, load_env, load_settings, save_settings
 
 settings = load_settings()
@@ -133,6 +133,214 @@ async def handle_command(client, event, name, args):
             await reply(event, f"تسک ثبت شد؛ {parts[1]} دقیقه دیگه به {parts[2]} ارسال می‌شه.")
         else:
             await reply(event, "استفاده: .تسک ثبت <دقیقه> <چت> <متن>")
+    elif name == "ping":
+        await reply(event, "🏓 پونگ! سلف زنده‌ست.")
+    elif name == "alive":
+        await reply(event, "✅ Miki Self فعاله.")
+    elif name == "id":
+        target = await event.get_reply_message()
+        uid = target.sender_id if target else event.sender_id
+        await reply(event, f"آیدی: {uid}\nآیدی چت: {event.chat_id}")
+    elif name in ("whois", "chatinfo"):
+        target = await event.get_reply_message()
+        ent = await client.get_entity(
+            target.sender_id if target else event.chat_id)
+        await reply(event, f"نام: {getattr(ent,'first_name','') or getattr(ent,'title','')}"
+                           f"\nیوزرنیم: @{getattr(ent,'username',None) or '—'}"
+                           f"\nآیدی: {ent.id}")
+    elif name == "calc":
+        try:
+            await reply(event, f"🧮 {args} = {features.calc(args)}")
+        except Exception:
+            await reply(event, "عبارت معتبر نیست. مثال: .calc 2+3*4")
+    elif name == "time":
+        await reply(event, f"🕐 تهران: {core.clock_text()}")
+    elif name == "calendar":
+        now = core.tehran_now()
+        await reply(event, f"📅 {now.strftime('%Y-%m-%d')} — ساعت {core.clock_text()} تهران")
+    elif name == "encrypt":
+        await reply(event, features.encrypt(args))
+    elif name == "decrypt":
+        try:
+            await reply(event, features.decrypt(args.strip()))
+        except Exception:
+            await reply(event, "رمزگشایی ناموفق بود.")
+    elif name == "qr":
+        import io, segno
+        buf = io.BytesIO()
+        segno.make(args or "Miki Self", error="m").save(
+            buf, kind="png", scale=8, border=2)
+        buf.seek(0); buf.name = "qr.png"
+        await client.send_file(event.chat_id, buf, caption="QR")
+        await event.delete()
+    elif name in ("dice", "dart", "basketball", "football", "bowling", "slot"):
+        emoji = {"dice": "🎲", "dart": "🎯", "basketball": "🏀",
+                 "football": "⚽", "bowling": "🎳", "slot": "🎰"}[name]
+        await client.send_message(event.chat_id, emoji)
+        await event.delete()
+    elif name == "flip":
+        import random
+        await reply(event, "🪙 شیر" if random.random() < .5 else "🪙 خط")
+    elif name == "rand":
+        import random
+        hi = int(args) if args.isdigit() else 100
+        await reply(event, f"🎲 {random.randint(1, hi)}")
+    elif name == "joke":
+        import random
+        await reply(event, random.choice([
+            "چرا کامپیوتر سرما خورد؟ چون پنجره‌هاش باز بود!",
+            "به یارو می‌گن با جمله‌ی «من رفتم» جمله بساز، می‌گه: من رفتم!",
+            "چرا ماهی‌ها حرف نمی‌زنن؟ چون دهنشون پر آبه!"]))
+    elif name == "fal":
+        import random
+        await reply(event, "🔮 " + random.choice([
+            "صبر کن، گشایش نزدیکه.", "امروز روز خوبیه برای شروع.",
+            "به دلت گوش کن، راه رو نشونت می‌ده."]))
+    elif name == "setname":
+        first, _, last = args.partition(" ")
+        await client(UpdateProfileRequest(first_name=first, last_name=last))
+        settings["base_first_name"], settings["base_last_name"] = first, last
+        persist()
+        await reply(event, "نام عوض شد.")
+    elif name == "setbio":
+        await client(UpdateProfileRequest(about=args[:70]))
+        settings["base_bio"] = args[:70]
+        persist()
+        await reply(event, "بیو عوض شد.")
+    elif name == "nameclock":
+        settings["clock_in_name"] = not settings["clock_in_name"]
+        persist()
+        await reply(event, f"ساعت نام {'روشن' if settings['clock_in_name'] else 'خاموش'} شد.")
+    elif name == "bioclock":
+        settings["clock_in_bio"] = not settings["clock_in_bio"]
+        persist()
+        await reply(event, f"ساعت بیو {'روشن' if settings['clock_in_bio'] else 'خاموش'} شد.")
+    elif name == "bold":
+        settings["bold_mode"] = not settings["bold_mode"]
+        persist()
+        await reply(event, f"بولد خودکار {'روشن' if settings['bold_mode'] else 'خاموش'} شد.")
+    elif name == "quote":
+        settings["quote_mode"] = not settings["quote_mode"]
+        persist()
+        await reply(event, f"نقل‌قول خودکار {'روشن' if settings['quote_mode'] else 'خاموش'} شد.")
+    elif name in ("setfriend", "setenemy", "setbuddy", "unrel"):
+        target = await event.get_reply_message()
+        uid = target.sender_id if target else None
+        if not uid:
+            await reply(event, "روی پیام اون شخص ریپلای کن و دستور رو بزن.")
+            return
+        for key in ("friends", "enemies", "buddies"):
+            if uid in settings[key]:
+                settings[key].remove(uid)
+        mapping = {"setfriend": "friends", "setenemy": "enemies",
+                   "setbuddy": "buddies"}
+        if name in mapping:
+            settings[mapping[name]].append(uid)
+        persist()
+        await reply(event, "ثبت شد.")
+    elif name in ("mute", "unmute", "ban", "unban", "block", "unblock"):
+        target = await event.get_reply_message()
+        uid = target.sender_id if target else None
+        if not uid:
+            await reply(event, "روی پیام اون شخص ریپلای کن.")
+            return
+        from telethon.tl.functions.channels import EditBannedRequest
+        from telethon.tl.types import ChatBannedRights
+        if name == "mute":
+            await client(EditBannedRequest(event.chat_id, uid,
+                ChatBannedRights(until_date=None, send_messages=True)))
+        elif name == "unmute":
+            await client(EditBannedRequest(event.chat_id, uid,
+                ChatBannedRights(until_date=None)))
+        elif name == "ban":
+            await client.kick_participant(event.chat_id, uid)
+        elif name == "unban":
+            await client(EditBannedRequest(event.chat_id, uid,
+                ChatBannedRights(until_date=None)))
+        elif name == "block":
+            from telethon.tl.functions.contacts import BlockRequest
+            await client(BlockRequest(uid))
+        elif name == "unblock":
+            from telethon.tl.functions.contacts import UnblockRequest
+            await client(UnblockRequest(uid))
+        await reply(event, "انجام شد.")
+    elif name == "tagadmins":
+        admins = await client.get_participants(
+            event.chat_id, filter=__import__("telethon").tl.types.ChannelParticipantsAdmins)
+        mentions = " ".join(f"[@{a.username}]" if a.username else a.first_name
+                            for a in admins if not a.bot)
+        await reply(event, f"ادمین‌ها: {mentions}")
+    elif name == "save":
+        target = await event.get_reply_message()
+        if target:
+            await client.forward_messages("me", target)
+            await reply(event, "ذخیره شد توی پیام‌های ذخیره‌شده.")
+    elif name == "dl":
+        target = await event.get_reply_message()
+        if target and target.media:
+            path = await client.download_media(target)
+            await client.send_file("me", path, caption="دانلود شده")
+            await reply(event, "دانلود و توی پیام‌های ذخیره‌شده فرستاده شد.")
+        else:
+            await reply(event, "روی یک پیام رسانه‌ای ریپلای کن.")
+    elif name == "lottery":
+        import random
+        parts = await client.get_participants(event.chat_id, limit=200)
+        humans = [x for x in parts if not x.bot]
+        winner = random.choice(humans) if humans else None
+        await reply(event, f"🎉 برنده: {winner.first_name}" if winner else "شرکت‌کننده‌ای نیست.")
+    elif name == "like":
+        target = await event.get_reply_message()
+        if target:
+            from telethon.tl.functions.messages import SendReactionRequest
+            from telethon.tl.types import ReactionEmoji
+            await client(SendReactionRequest(
+                peer=event.chat_id, msg_id=target.id,
+                reaction=[ReactionEmoji("❤️")]))
+            await event.delete()
+    elif name == "antiprofanity":
+        value = core.parse_on_off(args)
+        if value is not None:
+            settings["anti_profanity"] = value
+            persist()
+        await reply(event, f"ضد فحش {'روشن' if settings['anti_profanity'] else 'خاموش'}ه.")
+    elif name == "lock":
+        kind = args.strip()
+        if kind in ("sticker", "gif", "voice", "music", "video_note",
+                    "video", "photo", "link"):
+            settings["locks"][kind] = not settings["locks"].get(kind)
+            persist()
+            await reply(event, f"قفل {kind} {'روشن' if settings['locks'][kind] else 'خاموش'} شد.")
+        else:
+            await reply(event, "قفل‌ها: sticker gif voice music video_note video photo link")
+    elif name == "manualreply":
+        if args.startswith("ثبت ") and "=" in args:
+            key, _, text = args[4:].partition("=")
+            settings["manual_replies"][key.strip()] = text.strip()
+            settings["manual_reply_enabled"] = True
+            persist()
+            await reply(event, "جواب دستی ثبت شد.")
+        else:
+            await reply(event, "استفاده: .جواب ثبت <کلمه> = <متن>")
+    elif name == "setaikey":
+        if args.strip():
+            settings["ai_keys"] = [args.strip()]
+            settings["ai_enabled"] = True
+            persist()
+            await reply(event, "کلید هوش مصنوعی ثبت شد.")
+        else:
+            await reply(event, "استفاده: .setaikey <کلید>")
+    elif name == "ai":
+        await ai_answer(client, event, args)
+    elif name in ("weather", "wiki", "translate", "price"):
+        await web_tool(client, event, name, args)
+    elif name == "cleanup":
+        await cleanup(client, event, args)
+    elif name == "backup":
+        import json
+        await client.send_message("me", "بکاپ تنظیمات Miki Self:\n"
+            + json.dumps(settings, ensure_ascii=False)[:3500])
+        await reply(event, "بکاپ توی پیام‌های ذخیره‌شده فرستاده شد.")
     elif name == "prefix":
         new = args.strip()[:2]
         if new:
@@ -141,6 +349,73 @@ async def handle_command(client, event, name, args):
             await reply(event, f"پیشوند دستورها شد: {new}")
         else:
             await reply(event, "استفاده: .پیشوند <حرف>")
+
+
+async def ai_answer(client, event, prompt):
+    keys = settings.get("ai_keys") or []
+    if not keys:
+        await reply(event, "اول کلید هوش مصنوعی رو ثبت کن: .setaikey <کلید>")
+        return
+    import json, urllib.request
+    model = settings.get("ai_model", "gemini-2.0-flash")
+    url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
+           f"{model}:generateContent?key={keys[0]}")
+    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
+    req = urllib.request.Request(url, data=body,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        import asyncio as _a
+        data = await _a.to_thread(
+            lambda: json.loads(urllib.request.urlopen(req, timeout=30).read()))
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        await reply(event, text[:4000])
+    except Exception as exc:
+        await reply(event, f"هوش مصنوعی جواب نداد: {exc}")
+
+
+async def web_tool(client, event, name, args):
+    import asyncio as _a, json, urllib.parse, urllib.request
+    def fetch(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "MikiSelf"})
+        return urllib.request.urlopen(req, timeout=20).read().decode(
+            "utf-8", "ignore")
+    try:
+        if name == "weather":
+            text = await _a.to_thread(fetch,
+                "https://wttr.in/" + urllib.parse.quote(args or "Tehran")
+                + "?format=3")
+            await reply(event, "🌤 " + text.strip())
+        elif name == "wiki":
+            data = json.loads(await _a.to_thread(fetch,
+                "https://fa.wikipedia.org/api/rest_v1/page/summary/"
+                + urllib.parse.quote(args)))
+            await reply(event, data.get("extract", "پیدا نشد.")[:2000])
+        elif name == "translate":
+            q = urllib.parse.quote(args)
+            data = json.loads(await _a.to_thread(fetch,
+                f"https://translate.googleapis.com/translate_a/single"
+                f"?client=gtx&sl=auto&tl=fa&dt=t&q={q}"))
+            await reply(event, "".join(x[0] for x in data[0] if x[0]))
+        elif name == "price":
+            await reply(event, "قیمت لحظه‌ای ارز و طلا از پنل/منابع معتبر چک کن؛ "
+                               "این دستور در نسخه‌ی بعدی کامل می‌شه.")
+    except Exception as exc:
+        await reply(event, f"ناموفق بود: {exc}")
+
+
+async def cleanup(client, event, args):
+    kind = args.strip()
+    deleted = 0
+    async for msg in client.iter_messages(event.chat_id, from_user="me",
+                                          limit=500):
+        if kind and features.message_kind(msg) != kind:
+            continue
+        await msg.delete()
+        deleted += 1
+        if deleted >= 200:
+            break
+    await client.send_message(event.chat_id,
+                              f"🧹 {deleted} پیام پاک شد.")
 
 
 async def capture_base_profile(client):
@@ -214,10 +489,15 @@ async def main():
         print("api_id/api_hash نیست. اول راه‌اندازی رو از پنل وب یا "
               "quick_setup.py انجام بده.")
         return 1
-    client = TelegramClient(str(SESSION_FILE), int(api_id), api_hash)
+    client = TelegramClient(
+        str(SESSION_FILE), int(api_id), api_hash,
+        device_model=settings.get("device_model", "OPPO Reno12"),
+        system_version=settings.get("system_version", "Android 14"),
+        app_version=settings.get("app_version", "11.2.3"))
 
     @client.on(events.NewMessage(outgoing=True))
     async def outgoing(event):
+        settings.update(load_settings())
         text = event.raw_text or ""
         parsed = core.parse_command(text, settings["prefix"], settings["aliases"])
         if parsed:
@@ -226,6 +506,12 @@ async def main():
                 await handle_command(client, event, name, args)
             return
         if not settings["enabled"]:
+            return
+        if text and (settings.get("bold_mode") or settings.get("quote_mode")):
+            new = f"**{text}**" if settings.get("bold_mode") else text
+            if settings.get("quote_mode"):
+                new = "\n".join("> " + line for line in new.split("\n"))
+            await event.edit(new, parse_mode="md")
             return
         expanded = core.expand_quick_reply(text, settings["quick_replies"])
         if expanded:
@@ -238,16 +524,113 @@ async def main():
                 await client.forward_messages(target, original)
             await event.delete()
 
+    msg_cache = {}
+
     @client.on(events.NewMessage(incoming=True))
     async def incoming(event):
-        if not settings["enabled"] or event.is_channel:
+        settings.update(load_settings())
+        if not settings["enabled"]:
             return
-        if settings["auto_seen"]:
+        msg_cache[event.message.id] = event.message
+        if len(msg_cache) > 500:
+            msg_cache.pop(next(iter(msg_cache)))
+        seen = (settings["auto_seen"]
+                or (event.is_private and settings.get("auto_seen_pv"))
+                or (event.is_group and settings.get("auto_seen_group"))
+                or (event.is_channel and settings.get("auto_seen_channel")))
+        if seen:
             await client.send_read_acknowledge(event.chat_id, event.message)
+        if event.is_channel:
+            return
+        sender = event.sender_id
+        text = event.raw_text or ""
+        # timed media save
+        if settings.get("save_timed") and getattr(
+                event.message, "ttl_period", None):
+            try:
+                path = await client.download_media(event.message)
+                if path:
+                    await client.send_file("me", path,
+                                           caption="پیام زمان‌دار ذخیره شد")
+            except Exception:
+                pass
+        # PV locks + anti-profanity
+        if event.is_private and sender not in settings.get("lock_whitelist", []):
+            kind = features.message_kind(event.message)
+            if settings.get("locks", {}).get(kind):
+                await event.delete()
+                if settings.get("lock_notify", True):
+                    await event.respond(f"این نوع پیام ({kind}) قفله.")
+                return
+            if settings.get("anti_profanity") and sender not in settings.get(
+                    "profanity_whitelist", []) and features.contains_profanity(
+                    text, settings.get("profanity_words") or None):
+                await event.delete()
+                warns = settings.setdefault("profanity_warnings", {})
+                warns[str(sender)] = warns.get(str(sender), 0) + 1
+                persist()
+                if warns[str(sender)] >= 3:
+                    from telethon.tl.functions.contacts import BlockRequest
+                    await client(BlockRequest(sender))
+                    await event.respond("به‌خاطر فحش مکرر بلاک شدی.")
+                else:
+                    await event.respond(
+                        f"اخطار {warns[str(sender)]} از ۳: فحش ممنوعه.")
+                return
+        # friend / enemy / buddy
+        for key, react_key, reply_key, emoji in (
+                ("friends", "friend_reaction", "friend_reply", "❤️"),
+                ("buddies", "buddy_reaction", "buddy_reply", "🔥"),
+                ("enemies", "enemy_reaction", "enemy_reply", "👎")):
+            if sender in settings.get(key, []):
+                if settings.get(react_key):
+                    try:
+                        from telethon.tl.functions.messages import SendReactionRequest
+                        from telethon.tl.types import ReactionEmoji
+                        await client(SendReactionRequest(
+                            peer=event.chat_id, msg_id=event.message.id,
+                            reaction=[ReactionEmoji(emoji)]))
+                    except Exception:
+                        pass
+                if settings.get(reply_key):
+                    await event.reply(settings[reply_key])
+                break
+        # manual keyword reply
+        if settings.get("manual_reply_enabled"):
+            answer = settings.get("manual_replies", {}).get(text.strip())
+            if answer:
+                await event.reply(answer)
+                return
+        # tag / reply-to-me reply
+        if settings.get("tag_reply_enabled") and (
+                event.message.mentioned or event.is_reply):
+            await event.reply(settings["tag_reply_text"])
+            return
         if event.is_private and core.should_offline_reply(
                 settings, last_offline_reply.get(event.chat_id)):
             await event.reply(settings["offline_reply_text"])
             last_offline_reply[event.chat_id] = datetime.now(timezone.utc)
+
+    @client.on(events.MessageDeleted)
+    async def deleted(event):
+        if not settings.get("save_deleted"):
+            return
+        for mid in event.deleted_ids:
+            msg = msg_cache.get(mid)
+            if msg and (msg.raw_text or msg.media):
+                await client.send_message(
+                    "me", f"🗑 پیام پاک‌شده:\n{msg.raw_text or '[رسانه]'}")
+
+    @client.on(events.MessageEdited(incoming=True))
+    async def edited(event):
+        if not settings.get("save_edited"):
+            return
+        old = msg_cache.get(event.message.id)
+        if old and old.raw_text != event.raw_text:
+            await client.send_message(
+                "me", f"✏️ پیام ویرایش‌شده:\nقبل: {old.raw_text}\n"
+                      f"بعد: {event.raw_text}")
+        msg_cache[event.message.id] = event.message
 
     await client.start(phone=env.get("TG_PHONE") or None)
     me = await client.get_me()

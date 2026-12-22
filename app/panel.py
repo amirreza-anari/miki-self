@@ -177,6 +177,35 @@ SETUP_FORM = """
 <button type="submit">ذخیره و اتصال ربات</button></form>"""
 
 
+MINIAPP = """
+<p><b>پنل مدیریت Miki Self</b></p>
+<div id=list>در حال بارگذاری…</div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
+const LABELS = {enabled:'سلف',always_online:'همیشه آنلاین',
+clock_in_name:'ساعت نام',clock_in_bio:'ساعت بیو',auto_seen:'سین خودکار',
+auto_seen_pv:'سین پی‌وی',auto_seen_group:'سین گروه',auto_seen_channel:'سین کانال',
+offline_reply_enabled:'پاسخ آفلاین',manual_reply_enabled:'جواب دستی',
+tag_reply_enabled:'پاسخ به تگ',save_deleted:'ذخیره پاک‌شده‌ها',
+save_edited:'ذخیره ویرایش‌شده‌ها',save_timed:'ذخیره زمان‌دارها',
+anti_profanity:'ضد فحش',bold_mode:'بولد خودکار',quote_mode:'نقل‌قول خودکار'};
+async function toggle(key){
+  const r = await fetch('/api/toggle',{method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({initData:tg.initData,key})});
+  render(await r.json());
+}
+function render(state){
+  document.getElementById('list').innerHTML =
+    Object.keys(LABELS).map(k =>
+      `<button onclick="toggle('${k}')">${state[k]?'✅':'⬜'} ${LABELS[k]}</button>`
+    ).join('');
+}
+toggle('');
+</script>"""
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -204,6 +233,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "public, max-age=86400")
             self.end_headers()
             self.wfile.write(data)
+            return
+        if self.path == "/app":
+            self._send(MINIAPP)
             return
         if not self._authed():
             self._send(
@@ -265,7 +297,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send(
                 "<p><span class=dot></span>ربات مدیریت وصل است. ادامه‌ی کار از داخل رباته: "
                 "به ربات مدیریت پیام بده و <b>/login</b> رو بزن تا QR لاگین سلف رو بگیری.</p>"
-                f"<ul>{rows}</ul>")
+                f"<ul>{rows}</ul>"
+                "<p><b>لاگین سلف با شماره و کد</b></p>"
+                "<p class=note>شماره رو بزن، کد توی تلگرامت میاد، "
+                "همین‌جا واردش کن. کد فقط به تلگرام می‌ره و ذخیره نمی‌شه.</p>"
+                '<form method="post" action="/self/phone">'
+                '<div class=phone dir=ltr>'
+                '<input id=cc name="cc" type="tel" value="+98" required>'
+                '<input id=phone name="phone" type="tel" '
+                'placeholder="912 345 6789" required></div>'
+                "<button>ارسال کد ورود</button></form>")
         elif "manual=1" in self.path:
             self._send('<a class=back href="/">→ بازگشت</a>' + SETUP_FORM.format(errors=""))
         elif (DATA_DIR / "mytelegram_cookies.txt").exists() and not (load_secrets() or {}).get("api_id"):
@@ -371,6 +412,68 @@ class Handler(BaseHTTPRequestHandler):
             self._send("<p>تلاش خودکار لغو شد و سشن ذخیره‌شده پاک شد.</p>"
                        '<p><a href="/">بازگشت به پنل</a></p>')
             return
+        if self.path == "/api/toggle":
+            import json as _json
+            secrets = load_secrets() or {}
+            user = verify_init_data(form.get("initData", ""),
+                                    secrets.get("bot_token", ""))
+            if not user or user.get("id") != secrets.get("owner_id"):
+                self._send("<p>دسترسی نداری.</p>", status=403)
+                return
+            from .config import save_settings
+            settings = load_settings()
+            key = form.get("key", "")
+            if key in settings and isinstance(settings[key], bool):
+                settings[key] = not settings[key]
+                save_settings(settings)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(_json.dumps(
+                {k: v for k, v in settings.items()
+                 if isinstance(v, bool)}).encode())
+            return
+        if self.path == "/self/phone" and self._authed():
+            phone = (form.get("cc", "").strip()
+                     + form.get("phone", "").strip().lstrip("0"))
+            try:
+                result = self_send_code(phone)
+            except Exception as exc:
+                self._send(f"<p class=err>ارسال کد ناموفق بود: "
+                           f"{html.escape(str(exc))}</p>"
+                           '<p><a href="/">بازگشت</a></p>')
+                return
+            if result == "already":
+                self._send("<p><span class=dot></span>سلف از قبل لاگین است.</p>")
+                return
+            self._send(
+                "<p><b>کد ورود</b></p><p>کدی که توی تلگرامت اومد رو وارد کن:</p>"
+                '<form method="post" action="/self/code">'
+                '<input id=code name="code" inputmode="numeric" '
+                'autocomplete="one-time-code" required>'
+                "<button>ورود</button></form>")
+            return
+        if self.path == "/self/code" and self._authed():
+            try:
+                result = self_sign_in(form.get("code", "").strip(),
+                                      form.get("password") or None)
+            except Exception as exc:
+                self._send(f"<p class=err>ورود ناموفق بود: "
+                           f"{html.escape(str(exc))}</p>"
+                           '<p><a href="/">بازگشت</a></p>')
+                return
+            if result == "password":
+                self._send(
+                    "<p><b>رمز دومرحله‌ای</b></p>"
+                    '<form method="post" action="/self/code">'
+                    f'<input type="hidden" name="code" '
+                    f'value="{html.escape(form.get("code",""))}">'
+                    '<input id=password name="password" type="password" required>'
+                    "<button>ورود</button></form>")
+                return
+            self._send(f"<p><span class=dot></span>لاگین انجام شد: "
+                       f"{html.escape(result[3:])}. سلف آماده‌ست.</p>")
+            return
         if self.path == "/setup" and self._authed():
             dev_api = None
             saved = load_secrets() or {}
@@ -419,3 +522,80 @@ def serve(host="0.0.0.0", port=8080):
 
 if __name__ == "__main__":
     serve(port=int(os.environ.get("PORT", "8080")))
+
+
+# --- Self login by phone + code (own panel only) and Telegram Mini App ---
+_self_pending = {}
+
+
+def _self_client():
+    from telethon import TelegramClient
+    from .config import SESSION_FILE
+    secrets = load_secrets() or {}
+    s = load_settings()
+    return TelegramClient(str(SESSION_FILE), int(secrets["api_id"]),
+                          secrets["api_hash"],
+                          device_model=s.get("device_model", "OPPO Reno12"),
+                          system_version=s.get("system_version", "Android 14"),
+                          app_version=s.get("app_version", "11.2.3"))
+
+
+def _run(coro):
+    import asyncio
+    return asyncio.run(coro)
+
+
+def self_send_code(phone):
+    async def go():
+        client = _self_client()
+        await client.connect()
+        try:
+            if await client.is_user_authorized():
+                return "already"
+            sent = await client.send_code_request(phone)
+            _self_pending["phone"] = phone
+            _self_pending["hash"] = sent.phone_code_hash
+            return "sent"
+        finally:
+            await client.disconnect()
+    return _run(go())
+
+
+def self_sign_in(code, password=None):
+    async def go():
+        from telethon.errors import SessionPasswordNeededError
+        client = _self_client()
+        await client.connect()
+        try:
+            try:
+                await client.sign_in(_self_pending["phone"], code,
+                                     phone_code_hash=_self_pending["hash"])
+            except SessionPasswordNeededError:
+                if not password:
+                    return "password"
+                await client.sign_in(password=password)
+            me = await client.get_me()
+            return f"ok:{me.first_name}"
+        finally:
+            await client.disconnect()
+    return _run(go())
+
+
+def verify_init_data(init_data, bot_token):
+    """Validate Telegram Mini App initData (HMAC-SHA256)."""
+    import json as _json
+    from urllib.parse import parse_qsl
+    pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+    received = pairs.pop("hash", "")
+    if not received:
+        return None
+    check = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
+    secret = hmac.new(b"WebAppData", bot_token.encode(),
+                      hashlib.sha256).digest()
+    calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(calc, received):
+        return None
+    try:
+        return _json.loads(pairs.get("user", "{}"))
+    except Exception:
+        return None

@@ -5,6 +5,7 @@ Telegram QR-login link; the owner approves it in their own Telegram app
 (Settings -> Devices -> Link Desktop Device, or by opening the link).
 """
 import asyncio
+import os
 
 from telethon import Button, TelegramClient, events
 
@@ -17,7 +18,18 @@ TOGGLES = [
     ("clock_in_name", "ساعت نام"),
     ("clock_in_bio", "ساعت بیو"),
     ("auto_seen", "سین خودکار"),
+    ("auto_seen_pv", "سین پی‌وی"),
+    ("auto_seen_group", "سین گروه"),
+    ("auto_seen_channel", "سین کانال"),
     ("offline_reply_enabled", "پاسخ آفلاین"),
+    ("manual_reply_enabled", "جواب دستی"),
+    ("tag_reply_enabled", "پاسخ به تگ"),
+    ("save_deleted", "ذخیره پاک‌شده‌ها"),
+    ("save_edited", "ذخیره ویرایش‌شده‌ها"),
+    ("save_timed", "ذخیره زمان‌دارها"),
+    ("anti_profanity", "ضد فحش"),
+    ("bold_mode", "بولد خودکار"),
+    ("quote_mode", "نقل‌قول خودکار"),
 ]
 
 
@@ -47,6 +59,17 @@ async def run_manager():
     async def start(event):
         if not is_owner(event):
             return
+        panel_url = os.environ.get("PANEL_URL", "").rstrip("/")
+        if panel_url:
+            from telethon.tl.types import (KeyboardButtonRow,
+                                           KeyboardButtonWebView,
+                                           ReplyKeyboardMarkup)
+            markup = ReplyKeyboardMarkup(
+                rows=[KeyboardButtonRow(buttons=[
+                    KeyboardButtonWebView("📱 پنل مدیریت",
+                                          f"{panel_url}/app")])],
+                resize=True)
+            await event.respond("🤖 پنل مدیریت سلف", buttons=markup)
         await event.respond("🤖 پنل مدیریت سلف",
                             buttons=menu_buttons(load_settings()))
 

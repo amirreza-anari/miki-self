@@ -27,6 +27,26 @@ DEFAULT_SETTINGS = {
     "quick_forwards": {},     # keyword -> [chat_id_or_username, ...]
     "scheduled_tasks": [],    # {id, text, chat, at_iso, every_min, last_sent_iso}
     "aliases": {},            # custom command name -> built-in command name
+    # Rexo-style switches
+    "auto_seen_pv": False, "auto_seen_group": False, "auto_seen_channel": False,
+    "save_deleted": False, "save_edited": False, "save_timed": False,
+    "save_stories": False,
+    "manual_reply_enabled": False, "manual_replies": {},
+    "tag_reply_enabled": False, "tag_reply_text": "سلام، الان در دسترس نیستم.",
+    "anti_profanity": False, "profanity_words": [], "profanity_whitelist": [],
+    "profanity_warnings": {},
+    "locks": {},              # sticker/gif/voice/music/video_note/video/photo/link -> bool
+    "lock_whitelist": [], "lock_notify": True,
+    "mute_list": [],          # chat ids muted in PV
+    "friends": [], "enemies": [], "buddies": [],
+    "friend_reaction": True, "enemy_reaction": True, "buddy_reaction": True,
+    "friend_reply": "", "enemy_reply": "لطفاً مزاحم نشو.", "buddy_reply": "",
+    "bold_mode": False, "quote_mode": False,
+    "channel_footer": "", "auto_footer": False,
+    "ai_enabled": False, "ai_provider": "gemini", "ai_model": "gemini-2.0-flash",
+    "ai_keys": [],
+    "device_model": "OPPO Reno12", "system_version": "Android 14",
+    "app_version": "11.2.3",
 }
 
 

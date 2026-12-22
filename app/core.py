@@ -18,6 +18,33 @@ ALIASES = {
     "پیشوند": "prefix", "prefix": "prefix",
     "خاموش": "off", "off": "off",
     "روشن": "on", "on": "on",
+    "ping": "ping", "alive": "alive",
+    "id": "id", "whois": "whois", "chatinfo": "chatinfo",
+    "calc": "calc", "محاسبه": "calc", "ماشین": "calc",
+    "time": "time", "ساعت جهانی": "time",
+    "قیمت": "price", "تقویم": "calendar",
+    "رمزنگاری": "encrypt", "رمزگشایی": "decrypt",
+    "کیوار": "qr", "اسکن": "qrscan",
+    "ترجمه": "translate", "translate": "translate",
+    "weather": "weather", "آب و هوا": "weather", "wiki": "wiki",
+    "dice": "dice", "dart": "dart", "basketball": "basketball",
+    "football": "football", "bowling": "bowling", "slot": "slot",
+    "flip": "flip", "rand": "rand", "joke": "joke", "fal": "fal",
+    "setname": "setname", "setbio": "setbio", "setpfp": "setpfp",
+    "delpfp": "delpfp", "nameclock": "nameclock", "bioclock": "bioclock",
+    "بولد": "bold", "نقل": "quote",
+    "setfriend": "setfriend", "setenemy": "setenemy",
+    "setbuddy": "setbuddy", "unrel": "unrel",
+    "mute": "mute", "unmute": "unmute", "ban": "ban", "unban": "unban",
+    "block": "block", "unblock": "unblock",
+    "تگ": "tagadmins", "ذخیره": "save", "save": "save",
+    "dl": "dl", "music": "music", "image": "image", "gif": "gif",
+    "استیکر": "sticker", "tophoto": "tophoto",
+    "پاکسازی": "cleanup", "بکاپ": "backup", "restore": "restore",
+    "قرعه": "lottery", "like": "like",
+    "ai": "ai", "setaikey": "setaikey",
+    "ضد": "antiprofanity", "قفل": "lock",
+    "جواب": "manualreply",
 }
 
 ON_WORDS = {"روشن", "on", "فعال", "1", "true"}
@@ -35,6 +62,11 @@ def parse_command(text, prefix=".", aliases=None):
     table = dict(ALIASES)
     if aliases:
         table.update(aliases)
+    two = body.split(" ", 2)
+    if len(two) >= 2:
+        name2 = table.get(f"{two[0]} {two[1]}".lower())
+        if name2:
+            return name2, (two[2].strip() if len(two) > 2 else "")
     name = table.get(head.strip().lower())
     if name is None:
         return None
@@ -117,7 +149,7 @@ def advance_task(task, now=None):
     return None
 
 
-MENU_TEXT = """🤖 Miki Self — منو
+MENU_TEXT = """🤖 Miki Self — منو (دستورها با پیشوند . شروع می‌شن)
 .راهنما — راهنمای کامل دستورها
 .وضعیت — وضعیت قابلیت‌ها
 .آنلاین روشن/خاموش — همیشه آنلاین
