@@ -42,35 +42,53 @@ def check_setup_token(candidate):
 
 PAGE = """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>راه‌اندازی Miki Self</title><style>
-*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;display:flex;
-align-items:center;justify-content:center;padding:24px 16px;
-font-family:Tahoma,system-ui,sans-serif;line-height:1.9;color:#e8ecf4;
-background:radial-gradient(900px 500px at 80% -10%,#2b4c7e,transparent),
-linear-gradient(160deg,#0b1220,#101a2e)}}
-.card{{width:100%;max-width:520px;background:rgba(255,255,255,.06);
-border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:32px 28px;
-box-shadow:0 24px 60px rgba(0,0,0,.45);backdrop-filter:blur(8px)}}
-h2{{margin:0 0 4px;font-size:26px}}.sub{{color:#9fb0c9;margin:0 0 20px}}
-label{{display:block;margin:14px 0 6px;color:#c7d3e8;font-size:14px}}
-input{{width:100%;padding:12px 14px;border-radius:12px;font-size:16px;
-border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);
-color:#fff;direction:ltr;text-align:left}}
-input:focus{{outline:2px solid #4da3ff;border-color:transparent}}
-button{{width:100%;margin-top:20px;padding:13px;border:0;border-radius:12px;
-font-size:16px;font-weight:700;cursor:pointer;color:#fff;
-background:linear-gradient(135deg,#2f9e44,#1971c2)}}
-button:hover{{filter:brightness(1.12)}}a{{color:#7cc0ff}}
-.note{{background:rgba(77,163,255,.12);border:1px solid rgba(77,163,255,.35);
-border-radius:12px;padding:12px 14px;font-size:14px;color:#cfe6ff}}
-.err{{background:rgba(255,90,90,.12);border:1px solid rgba(255,90,90,.4);
-border-radius:12px;padding:12px 14px;color:#ffd7d7}}
-.steps{{display:flex;gap:8px;margin:0 0 18px}}
-.steps span{{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.15)}}
-.steps span.on{{background:linear-gradient(90deg,#2f9e44,#4da3ff)}}
-ul{{padding-right:20px}}code{{direction:ltr;unicode-bidi:embed}}
+<title>راه‌اندازی Miki Self</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{{box-sizing:border-box}}
+body{{margin:0;min-height:100vh;display:flex;align-items:center;
+justify-content:center;padding:24px 16px;color:#e6e8eb;background:#101214;
+font-family:Vazirmatn,Tahoma,system-ui,sans-serif;font-size:16px;line-height:1.8}}
+.card{{width:100%;max-width:480px;background:#17191c;
+border:1px solid rgba(230,232,235,.08);border-radius:16px;padding:32px}}
+.brand{{display:flex;align-items:center;gap:12px;margin-bottom:24px}}
+.mark{{width:40px;height:40px;border-radius:10px;background:#2aabee;
+display:flex;align-items:center;justify-content:center;flex:none}}
+.mark svg{{width:20px;height:20px;fill:#fff;transform:scaleX(-1)}}
+h2{{margin:0;font-size:20px;font-weight:600;line-height:1.4}}
+.sub{{color:#9aa1a9;margin:0;font-size:14px}}
+p{{margin:0 0 16px}}
+label{{display:block;margin:16px 0 8px;color:#c9ced4;font-size:14px;font-weight:500}}
+input{{width:100%;padding:12px 16px;border-radius:10px;font-size:16px;
+font-family:inherit;border:1px solid rgba(230,232,235,.14);
+background:#101214;color:#e6e8eb;direction:ltr;text-align:end;
+transition:border-color .15s ease}}
+input:focus{{outline:none;border-color:#2aabee;
+box-shadow:0 0 0 3px rgba(42,171,238,.18)}}
+button{{width:100%;margin-top:24px;padding:12px;border:0;border-radius:10px;
+font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;
+color:#fff;background:#1d8fc9;transition:background .15s ease}}
+button:hover{{background:#2aabee}}
+button:active{{transform:scale(.99)}}
+a{{color:#5cc0f2;text-decoration:none}}
+a:hover{{text-decoration:underline}}
+.note{{background:#1c2126;border:1px solid rgba(230,232,235,.08);
+border-radius:12px;padding:16px;font-size:14px;color:#c9ced4}}
+.err{{background:#26191b;border:1px solid rgba(240,120,120,.25);
+border-radius:12px;padding:16px;color:#f2c4c4;font-size:15px}}
+.steps{{display:flex;gap:8px;margin:0 0 24px}}
+.steps span{{flex:1;height:4px;border-radius:2px;background:rgba(230,232,235,.12)}}
+.steps span.on{{background:#2aabee}}
+ul{{padding-inline-start:20px;margin:0 0 16px}}
+code{{direction:ltr;unicode-bidi:embed;font-family:ui-monospace,monospace}}
+.dot{{display:inline-block;width:8px;height:8px;border-radius:50%;
+background:#3fb97f;margin-inline-end:8px}}
+@media (max-width:520px){{.card{{padding:24px 20px}}}}
+@media (prefers-reduced-motion:reduce){{*{{transition:none!important}}}}
 </style></head><body><main class="card">
-<h2>Miki Self</h2><p class="sub">راه‌اندازی سلف شخصی تلگرام</p>
+<div class="brand"><div class="mark"><svg viewBox="0 0 24 24"><path d="M21.9 4.4 19 19.1c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 6.7c.4-.3-.1-.5-.6-.2L7.3 13.2 2.8 11.8c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8Z"/></svg></div>
+<div><h2>Miki Self</h2><p class="sub">راه‌اندازی سلف شخصی تلگرام</p></div></div>
 {body}</main></body></html>"""
 
 SETUP_FORM = """
@@ -163,13 +181,13 @@ class Handler(BaseHTTPRequestHandler):
                           "clock_in_bio", "auto_seen",
                           "offline_reply_enabled"))
             self._send(
-                "<p>✅ ربات مدیریت وصل است. ادامه‌ی کار از داخل رباته: "
+                "<p><span class=dot></span>ربات مدیریت وصل است. ادامه‌ی کار از داخل رباته: "
                 "به ربات مدیریت پیام بده و <b>/login</b> رو بزن تا QR لاگین سلف رو بگیری.</p>"
                 f"<ul>{rows}</ul>")
         elif "manual=1" in self.path:
             self._send(SETUP_FORM.format(errors=""))
         elif (load_secrets() or {}).get("api_id"):
-            self._send("<p>✅ api_id و api_hash اکانتت آماده و روی همین "
+            self._send("<p><span class=dot></span>api_id و api_hash اکانتت آماده و روی همین "
                        "سرور ذخیره شد. حالا ربات مدیریت رو وصل کن:</p>"
                        + SETUP_FORM.format(errors=""))
         else:
@@ -265,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
                     errors=f"<ul style='color:red'>{items}</ul>"), status=400)
                 return
             save_secrets(clean)
-            self._send("<p>✅ ذخیره شد. ربات مدیریت در حال اتصال است؛ "
+            self._send("<p><span class=dot></span>ذخیره شد. ربات مدیریت در حال اتصال است؛ "
                        "به ربات پیام بده و /login رو بزن.</p>")
             return
         self._send("<p>یافت نشد.</p>", status=404)
