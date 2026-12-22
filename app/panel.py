@@ -115,6 +115,33 @@ class Handler(BaseHTTPRequestHandler):
                 '<input name="token" style="width:100%">'
                 "<br><br><button>ورود</button></form>")
             return
+        if self.path == "/wizard/sending":
+            job = _job.get("phone", {})
+            if job.get("state") == "working":
+                self._send("<p><b>در حال ارسال کد…</b></p>"
+                           "<script>setTimeout(()=>location.reload(),3000)</script>")
+            elif job.get("state") == "error":
+                err = job.get("error", "")
+                hint = ("تلگرام موقتاً تلاش‌های ورود رو محدود کرده "
+                        "(too many tries). چند ساعت صبر کن و دوباره تلاش کن؛ "
+                        "تلاش پی‌درپی محدودیت رو طولانی‌تر می‌کنه."
+                        if "too many" in err.lower() else
+                        "اگه سرور داخل ایرانه، اتصال به my.telegram.org "
+                        "ممکنه فیلتر باشه.")
+                self._send(f"<p class=err>ارسال کد ناموفق بود: {html.escape(err)}</p>"
+                           f"<p class=note>{hint}</p>"
+                           '<p><a href="/">تلاش دوباره</a></p>')
+            elif "wizard" in _pending:
+                self._send(
+                "<div class=steps><span class=on></span><span class=on></span><span></span></div>"
+                "<p><b>قدم ۲ از ۳ — کد ورود</b></p>"
+                "<p>کدی که توی تلگرامت اومد رو وارد کن:</p>"
+                '<form method="post" action="/wizard/code">'
+                '<input name="code" style="width:100%" required>'
+                "<br><br><button>ادامه</button></form>")
+            else:
+                self._send("<p>در حال انتقال…</p><script>location='/'</script>")
+            return
         if self.path == "/wizard/working":
             job = _job.get("wizard", {})
             if job.get("state") == "working":
@@ -176,15 +203,20 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/wizard/phone" and self._authed():
             phone = form.get("phone", "").strip()
             client = MyTelegramClient()
-            try:
-                random_hash = client.send_code(phone)
-            except Exception as exc:  # network/filtering/flood
-                self._send(f"<p>ارسال کد ناموفق بود: {html.escape(str(exc))}</p>"
-                           "<p>اگه سرور داخل ایرانه، اتصال به "
-                           "my.telegram.org ممکنه فیلتر باشه.</p>"
-                           '<p><a href="/">تلاش دوباره</a></p>', status=502)
-                return
-            _pending["wizard"] = (client, phone, random_hash)
+            _job["phone"] = {"state": "working"}
+            def send():
+                try:
+                    random_hash = client.send_code(phone)
+                except Exception as exc:
+                    _job["phone"] = {"state": "error", "error": str(exc)}
+                    return
+                _pending["wizard"] = (client, phone, random_hash)
+                _job["phone"] = {"state": "done"}
+            threading.Thread(target=send, daemon=True).start()
+            self._send("<p>در حال انتقال…</p>"
+                       "<script>location='/wizard/sending'</script>")
+            return
+        if False:
             self._send(
                 "<div class=steps><span class=on></span><span class=on></span><span></span></div>"
                 "<p><b>قدم ۲ از ۳ — کد ورود</b></p>"
