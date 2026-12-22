@@ -12,6 +12,7 @@ wizard closes and the panel becomes a status page.
 import hashlib
 import hmac
 import html
+from pathlib import Path
 import os
 import secrets as pysecrets
 import threading
@@ -48,12 +49,12 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
 <style>
 *{{box-sizing:border-box}}
 body{{margin:0;min-height:100vh;display:flex;align-items:center;
-justify-content:center;padding:24px 16px;color:#e6e8eb;background:#101214;
+justify-content:center;padding:24px 16px;color:#e6e8eb;background:#12122b;
 font-family:Vazirmatn,Tahoma,system-ui,sans-serif;font-size:16px;line-height:1.8}}
-.card{{width:100%;max-width:480px;background:#17191c;
+.card{{width:100%;max-width:480px;background:#1a1a36;
 border:1px solid rgba(230,232,235,.08);border-radius:16px;padding:32px}}
 .brand{{display:flex;align-items:center;gap:12px;margin-bottom:24px}}
-.mark{{width:40px;height:40px;border-radius:10px;background:#2aabee;
+.mark{{width:44px;height:44px;border-radius:12px;
 display:flex;align-items:center;justify-content:center;flex:none}}
 .mark svg{{width:20px;height:20px;fill:#fff;transform:scaleX(-1)}}
 h2{{margin:0;font-size:20px;font-weight:600;line-height:1.4}}
@@ -62,16 +63,16 @@ p{{margin:0 0 16px}}
 label{{display:block;margin:16px 0 8px;color:#c9ced4;font-size:14px;font-weight:500}}
 input{{width:100%;padding:12px 16px;border-radius:10px;font-size:16px;
 font-family:inherit;border:1px solid rgba(230,232,235,.14);
-background:#101214;color:#e6e8eb;direction:ltr;text-align:end;
+background:#12122b;color:#e6e8eb;direction:ltr;text-align:end;
 transition:border-color .15s ease}}
-input:focus{{outline:none;border-color:#2aabee;
-box-shadow:0 0 0 3px rgba(42,171,238,.18)}}
+input:focus{{outline:none;border-color:#14b8b2;
+box-shadow:0 0 0 3px rgba(20,184,178,.20)}}
 button{{width:100%;margin-top:24px;padding:12px;border:0;border-radius:10px;
 font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;
-color:#fff;background:#1d8fc9;transition:background .15s ease}}
-button:hover{{background:#2aabee}}
+color:#fff;background:#0e948f;transition:background .15s ease}}
+button:hover{{background:#14b8b2}}
 button:active{{transform:scale(.99)}}
-a{{color:#5cc0f2;text-decoration:none}}
+a{{color:#3fd0c9;text-decoration:none}}
 a:hover{{text-decoration:underline}}
 .note{{background:#1c2126;border:1px solid rgba(230,232,235,.08);
 border-radius:12px;padding:16px;font-size:14px;color:#c9ced4}}
@@ -79,15 +80,17 @@ border-radius:12px;padding:16px;font-size:14px;color:#c9ced4}}
 border-radius:12px;padding:16px;color:#f2c4c4;font-size:15px}}
 .steps{{display:flex;gap:8px;margin:0 0 24px}}
 .steps span{{flex:1;height:4px;border-radius:2px;background:rgba(230,232,235,.12)}}
-.steps span.on{{background:#2aabee}}
+.steps span.on{{background:#14b8b2}}
 ul{{padding-inline-start:20px;margin:0 0 16px}}
 code{{direction:ltr;unicode-bidi:embed;font-family:ui-monospace,monospace}}
+.phone{{display:flex;gap:8px}}
+.phone #cc{{width:88px;flex:none;text-align:center}}
 .hint{{color:#9aa1a9;font-size:14px;margin:8px 0 0}}
 .steplabels{{display:flex;gap:8px;margin:-16px 0 24px}}
 .steplabels span{{flex:1;font-size:13px;color:#6e767f}}
 .steplabels span.on{{color:#c9ced4;font-weight:500}}
 .spinner{{width:20px;height:20px;border-radius:50%;margin:8px 0 16px;
-border:3px solid rgba(230,232,235,.15);border-top-color:#2aabee;
+border:3px solid rgba(230,232,235,.15);border-top-color:#14b8b2;
 animation:spin .8s linear infinite}}
 @keyframes spin{{to{{transform:rotate(360deg)}}}}
 button[disabled]{{opacity:.6;cursor:wait}}
@@ -96,7 +99,7 @@ background:#3fb97f;margin-inline-end:8px}}
 @media (max-width:520px){{.card{{padding:24px 20px}}}}
 @media (prefers-reduced-motion:reduce){{*{{transition:none!important}}}}
 </style></head><body><main class="card">
-<div class="brand"><div class="mark"><svg viewBox="0 0 24 24"><path d="M21.9 4.4 19 19.1c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 6.7c.4-.3-.1-.5-.6-.2L7.3 13.2 2.8 11.8c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8Z"/></svg></div>
+<div class="brand"><img class="mark" src="/logo.webp" alt="لوگوی Miki Self" width="44" height="44">
 <div><h2>Miki Self</h2><p class="sub">راه‌اندازی سلف شخصی تلگرام</p></div></div>
 {body}</main><script>
 document.querySelectorAll('form').forEach(f=>f.addEventListener('submit',()=>{{
@@ -140,6 +143,14 @@ class Handler(BaseHTTPRequestHandler):
                                                     _cookie_value())
 
     def do_GET(self):
+        if self.path == "/logo.webp":
+            data = (Path(__file__).parent / "logo.webp").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/webp")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if not self._authed():
             self._send(
                 "<p>توکن راه‌اندازی رو که توی کنسول سرور چاپ شده وارد کن:</p>"
@@ -214,9 +225,17 @@ class Handler(BaseHTTPRequestHandler):
                 "شخص دیگه‌ای نمی‌رسه. این صفحه رو فقط با HTTPS یا "
                 "روی سرور خودت باز کن.</p>"
                 '<form method="post" action="/wizard/phone">'
-                '<label>شماره با کد کشور (مثل +98912...)<br>'
-                '<input id=phone name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+98 912 345 6789" required></label>'
-                "<br><br><button>ارسال کد ورود</button></form>"
+                '<label for=phone>شماره موبایل تلگرام</label>'
+                '<div class=phone dir=ltr>'
+                '<input id=cc name="cc" type="tel" inputmode="tel" '
+                'autocomplete="tel-country-code" value="+98" '
+                'aria-label="پیش‌شماره کشور" required>'
+                '<input id=phone name="phone" type="tel" inputmode="tel" '
+                'autocomplete="tel-national" placeholder="912 345 6789" '
+                'aria-describedby=phone-hint required></div>'
+                '<p class=hint id=phone-hint>همون شماره‌ای که اکانت تلگرامت روشه؛ '
+                'کد ورود توی خود تلگرام میاد.</p>'
+                "<button>ارسال کد ورود</button></form>"
                 '<p><a href="/?manual=1">api_id و api_hash رو خودم دارم، '
                 "دستی وارد می‌کنم</a></p>")
 
@@ -233,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send("<p>توکن اشتباه است.</p>", status=403)
             return
         if self.path == "/wizard/phone" and self._authed():
-            phone = form.get("phone", "").strip()
+            phone = (form.get("cc", "").strip() + form.get("phone", "").strip().lstrip("0"))
             client = MyTelegramClient()
             _job["phone"] = {"state": "working"}
             def send():
