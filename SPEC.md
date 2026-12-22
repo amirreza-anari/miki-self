@@ -266,3 +266,7 @@ NOT copied — a login code sent to a bot is full account access):
   گیت‌هاب: .گیت دانلود .گیت یوزر
   کریپتو: .ترون .چک ولت .ولت .ولت ها .افزودن ولت .حذف ولت .پنل ولت
   تبچی: .پنل تبچی (commands list ends here per screenshots)
+- دستگاه سلف: per-account random device identity shown in Telegram
+  Devices (e.g. OPPO Reno12, Android 14, app 11.2.3) to make detection
+  harder; warns to terminate unknown sessions. Our equivalent: Telethon
+  device_model/system_version/app_version parameters, configurable.
