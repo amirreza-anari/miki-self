@@ -159,7 +159,15 @@ def _waiting_body():
         '<form method="post" action="/wizard/cancel">'
         "<button>لغو تلاش خودکار</button></form>"
         '<div class=alt><span>api_id و api_hash رو داری؟</span>'
-        '<a href="/?manual=1">دستی وارد کن</a></div>')
+        '<a href="/?manual=1">دستی وارد کن</a></div>' + RESET_FORM)
+
+
+RESET_FORM = """
+<div class=alt><span>می‌خوای از اول و تمیز شروع کنی؟</span></div>
+<form method="post" action="/reset"
+ onsubmit="return confirm('همه‌چیز پاک می‌شه: لاگین سلف، ربات مدیریت، تنظیمات و api. مطمئنی؟')">
+<button style="background:#26191b;color:#f2c4c4;border:1px solid rgba(240,120,120,.35)">
+ریست کامل و فراموش کردن همه‌چیز</button></form>"""
 
 
 SETUP_FORM = """
@@ -306,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
                 '<input id=cc name="cc" type="tel" value="+98" required>'
                 '<input id=phone name="phone" type="tel" '
                 'placeholder="912 345 6789" required></div>'
-                "<button>ارسال کد ورود</button></form>")
+                "<button>ارسال کد ورود</button></form>" + RESET_FORM)
         elif "manual=1" in self.path:
             self._send('<a class=back href="/">→ بازگشت</a>' + SETUP_FORM.format(errors=""))
         elif (DATA_DIR / "mytelegram_cookies.txt").exists() and not (load_secrets() or {}).get("api_id"):
@@ -337,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
                 'کد ورود توی خود تلگرام میاد.</p>'
                 "<button>ارسال کد ورود</button></form>"
                 '<div class=alt><span>api_id و api_hash رو داری؟</span>'
-                '<a href="/?manual=1">دستی وارد کن</a></div>')
+                '<a href="/?manual=1">دستی وارد کن</a></div>' + RESET_FORM)
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -473,6 +481,25 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(f"<p><span class=dot></span>لاگین انجام شد: "
                        f"{html.escape(result[3:])}. سلف آماده‌ست.</p>")
+            return
+        if self.path == "/reset" and self._authed():
+            _cancel.set()
+            _pending.clear()
+            _job.clear()
+            _self_pending.clear()
+            for name in ("server_secrets.json", "settings.json",
+                         "mytelegram_cookies.txt", "self_session.session",
+                         "manager_session.session",
+                         "self_session.session-journal",
+                         "manager_session.session-journal"):
+                (DATA_DIR / name).unlink(missing_ok=True)
+            self._send("<p><span class=dot></span>همه‌چیز پاک شد. "
+                       "برنامه خودش ری‌استارت می‌شه؛ چند ثانیه صبر کن، "
+                       "بعد همین صفحه رو رفرش کن و از قدم یک شروع کن.</p>"
+                       '<p><a href="/">بازگشت به پنل</a></p>')
+            # Exit so the platform restarts us clean (no stale sessions
+            # or settings held in memory).
+            threading.Timer(1.0, lambda: os._exit(0)).start()
             return
         if self.path == "/setup" and self._authed():
             dev_api = None
