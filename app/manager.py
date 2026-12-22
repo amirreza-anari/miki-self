@@ -87,10 +87,19 @@ async def qr_login(event, secrets):
         await client.disconnect()
         return
     qr = await client.qr_login()
+    # Send the QR as an image: the tg:// link alone cannot be scanned.
+    import io
+    import segno
+    buf = io.BytesIO()
+    segno.make(qr.url, error="m").save(buf, kind="png", scale=8, border=2)
+    buf.seek(0)
+    buf.name = "miki-self-login.png"
     await event.respond(
-        "برای لاگین سلف، این لینک رو روی گوشی‌ای که تلگرامت روشه باز کن "
-        "و تأیید کن (یا QR رو از تنظیمات ← دستگاه‌ها اسکن کن):\n"
-        f"{qr.url}\n\nاین لینک چند دقیقه اعتبار داره و فقط برای اکانت خودته.")
+        "برای لاگین سلف، این QR رو با تلگرام گوشیت اسکن کن: "
+        "تنظیمات ← دستگاه‌ها ← اتصال دستگاه.\n"
+        "اگه با همون گوشی داری این پیام رو می‌بینی، این لینک رو باز کن:\n"
+        f"{qr.url}\n\nاین کد چند دقیقه اعتبار داره و فقط برای اکانت خودته.",
+        file=buf)
     try:
         await qr.wait(timeout=180)
         me = await client.get_me()
