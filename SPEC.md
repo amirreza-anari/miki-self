@@ -142,3 +142,127 @@ NOT copied — a login code sent to a bot is full account access):
 - Later, per module: AI provider (message text sent), weather/currency/
   translation/Wikipedia APIs (query text sent), download sources (URL sent).
 - Hosting: runs on this computer first; always-on hosting decided later.
+
+## Rexo panel screenshots (2026-12-22, from owner)
+- Dashboard: subscription type, connection status, active commands count
+  (224), self device name. Modules: پروفایل و فونت، دسترسی، جواب خودکار،
+  کامنت‌گذار، دوست/دشمن، قفل‌ها، ربات ناشناس، ربات مدیریت گروه،
+  پاسخ سریع، تسک (خودکار)، تبچی (قفل)، گزارشات تبچی (قفل)،
+  پاکسازی اکانت، لوکوساز، هوش مصنوعی، تنظیمات، دستورها، کانفیگ، فروشگاه.
+  Bottom nav: داشبورد + shortcuts. Web panel is a Telegram Mini App.
+- Profile & fonts: first/last name fields; clock placement next to first
+  or last name; font pickers per target (نام و فامیل، ساعت نام، بیوگرافی،
+  ساعت بیو) and per script (digits, Persian, English) with live preview;
+  save button applies to Telegram.
+- Outgoing message modes (instant, no save): bold, quote, auto spell
+  correction with intensity (کم: فقط غلط املایی / زیاد: غلط تایپی هم)
+  and an allowed-words list.
+- دسترسی module tabs: سوییچ‌ها، لوکیشن فیک، لیست سکوت، تنظیم کانال، سین.
+  Switches (instant toggles): سلف (master), ساعت زنده در نام/بیو, همیشه
+  آنلاین, کانال تصادفی پروفایل, سین خودکار پی‌وی/گروه/کانال, پاسخ خودکار
+  دستی/هنگام آفلاین/به تگ و ریپلای/با هوش مصنوعی, کامنت‌گذار خودکار,
+  ذخیره پیام‌های پاک‌شده, ذخیره پیام‌های ویرایش‌شده, ذخیره خودکار
+  زمان‌دارها, ضد فحش, ذخیره استوری مخاطبین, تصحیح خودکار غلط املایی.
+- لیست سکوت پی‌وی: per-chat mute list, add/remove, refresh.
+- لوکیشن فیک: lat/lon fields, map picker, duration minutes (cap 45),
+  custom trigger phrase (ارسال بی‌صدا). Flagged: safe replacement is
+  static public-place location / self reminder, not fake live location.
+- تنظیم کانال: channel scheduling — destination channel, delay days
+  before pinning, auto footer text appended to posts.
+- سین خودکار: per-type toggles (PV/group/channel), selective chats list
+  (0/100, add via panel or in-chat command), mark-all-read with
+  PV/group/channel checkboxes.
+- پاک‌شده‌های کانال: watch up to 3 channels; deleted posts (text+media)
+  reported into a "پیام‌های پاک‌شده" topic in the reports group; last 100
+  posts tracked; media kept by Telegram up to 30 days, downloaded via
+  file reference; private channels via invite link.
+- ضد فحش: profane PV messages deleted for both sides, warning sent,
+  block after 3 warnings; admin-managed word list (36 words default),
+  whitelist of exempt people, custom warning text, optional showing the
+  deleted text in the warning report.
+- جواب خودکار tabs: دستی، آفلاین، تگ، هوش مصنوعی.
+  Manual: keyword answers list + "ارتباط با ادمین انسانی" button under
+  answers with custom short text. Offline: reply only when offline,
+  contacts-only option, answer type (text/...), custom text, active
+  time-window option. Tag: auto-reply when tagged/replied to, custom text.
+  هوش مصنوعی فروشگاه: AI answers shop PVs from channel posts as knowledge
+  (Gemini/GPT/Grok/Claude/DeepSeek), only-when-offline option, admin AI
+  settings (model, API keys, knowledge channel, texts, time window,
+  human handoff); no API key + knowledge channel = no answers.
+- کامنت‌گذار: registered channels list, auto-comment toggle per channel.
+  Flagged as-is; safe version comments only under own channel posts.
+- دوست/دشمن: people list (friend/enemy/close-friend), auto-reaction and
+  auto-reply switches per category (default on), customizable reply texts
+  per category, insult-spam text, and "حمله" attack media sets (texts,
+  GIFs, stickers, videos). Attack/insult parts flagged; safe replacement
+  is insult-free enemy mode (auto-mute, polite boundary reply).
+- قفل‌ها: PV locks per message type (sticker, GIF, voice, music, video
+  message, video, photo, link) — locked type deleted for both sides;
+  forced channel membership before PV (channels, text, whitelist);
+  tell-sender-why toggle (max hourly), exceptions list for all locks.
+- ربات ناشناس: own BotFather bot as anonymous inbox; messages arrive in
+  bot PV with a reply button, answered from there.
+- ربات مدیریت گروه: own BotFather bot added as group admin; welcome,
+  captcha, filters, anti-spam, warnings, stats; per-group settings.
+- پاسخ سریع: keyword/text list management in panel.
+- تسک (خودکار): scheduled tasks list, add task.
+- تنظیمات tabs: حساب، شخصی‌سازی، امنیت. Personalization: panel theme
+  (system/light/dark), command prefix, spam delay (0.7s) and spam cap
+  (50) — spam settings flagged, not copied; timezone search.
+  Security: change api_id/api_hash, transfer settings to another account
+  via code, full settings reset (logs self out), panel password change.
+  Account: reports group (link sent to Saved Messages), Telegram account
+  connection status, logout.
+- پاکسازی اکانت: clear all PV chats, delete all PVs (both-sides option),
+  clean bots, leave all channels, leave all groups, with explicit
+  irreversibility confirmation; delete my sent messages older than N
+  hours; scheduled auto-delete of sent messages older than N hours (24).
+- هوش مصنوعی: provider picker (Google Gemini active, no key), model
+  picker (gemini-3.8-flash default), up to 5 API keys per provider,
+  test-AI button.
+- دستورها: searchable command guide, categories, add-alias (+) per command.
+  عمومی: .ping .alive .prefix .خاموش .روشن .درباره خطا .ایمیل فیک
+  .ساخت فیک .ایمیل فیک من .صندوق ایمیل فیک .menu .help
+  پروفایل: .نقل قول .swrite .setfont .بولد .online .افزودن کانال
+  .حذف کانال .کانال ها .کانال تصادفی .nameclock .bioclock .setname
+  .setbio .setpfp .delpfp .clone .تصحیح
+  ابزار: .ai .setaikey .کپی .پیست .کلیپ .فیک .لوکیشن فیک
+  .لغو لوکیشن جعلی .قرعه کشی .درگاه .لوگو .متن عکس .کیوار (list continues)
+  ابزار (ادامه): .قیمت .کیوار .اسکن .قافیه .فروشگاه .تقویم .مناسبت ها
+  .قیمت استارز .قیمت پرمیوم .استارز .calc .time .رمزنگاری .رمزگشایی
+  .متن به ورد .متن
+  رسانه: .ابشاری .تایپی .موجی .قلبی .تبدیل به ویس .تبدیل به اهنگ .اسکرین
+  .کیفیت .افزودن متن .تنظیمات گیف .gif .image .music .dl .ذخیره .آهنگش
+  .تگ .cover .عکس به pdf .pdf به عکس .فیلتر .استیکر .پک .tophoto
+  .تبدیل به گیف .متن به گیف .گفتار .پخش ویسکال (list continues)
+  رسانه (ادامه): .گفتار .پخش ویسکال .ویسکال .گرد .مربع .تغییر صدا .واترمارک
+  اطلاعات: .id .my id .whois .chatinfo .save .news .شماره .getpfp
+  .تعقیب .لغو تعقیب .لیست تعقیب .سرچ ترب
+  ترجمه: .fin .translate .ترجمه .arabic .turkish .russian .chinese
+  .german .french .spanish
+  آنلاین: .weather .wiki
+  اجتماعی: .like .addcc .delcc .ccdelay .listcc .بکاپ گیف .restore
+  .بیرون بکش .savestory .spam .q (list continues)
+  اجتماعی (ادامه): .stopspam .q .fquick .جواب فوروارد .setfriend
+  .setenemy .setbuddy .unrel .reaction .ری اکشن رگباری .ثبت استوری
+  .ویس اینوایت .استاپ ویس
+  کانال: .تنظیم کانال زمانبندی .تنظیم فوتر کانال .autofooter .زمانبندی کانال
+  مدیریت: .ضد فحش .وایت لیست .اتومنش .اتوسین .سین خودکار .سین همه .بکاپ
+  .قفل عکس چت .قفل سنجاق .قفل عنوان .قفل ها .دریافت کامنت ها .ربات گروه
+  .mute .unmute .سکوت همگانی .حذف سکوت همگانی .mutelist .ban .unban
+  .block .unblock .قفل پی وی .وایت لیست استیکر .وایت لیست گیف
+  .وایت لیست ویس .وایت لیست موسیقی (list continues)
+  مدیریت (ادامه): .وایت لیست ویس/موسیقی/ویدیومسیج/ویدیو/تصویر/لینک/عضویت
+  .ریپورت .تگ ادمین .تگ همه
+  پاکسازی: .پاکسازی گیف ها/ویدئو ها/عکس ها/ویس ها/فایل ها/ویدئو نوت ها
+  .حذف پیام های ارسالی .تایید
+  پاسخ خودکار: .offline
+  حمله: .حمله (flagged)
+  فحش: .فحش بده .فحش کشش کن .فحش رگباری .ناموسی (flagged)
+  سرگرمی: .dice .dart .basketball .football .bowling .slot .flip .rand
+  .love .fal .joke .shans .fun .fun2 .topmovies .movie
+  بازی: .سنگ کاغذ (list continues)
+  بازی: .dooz .سنگ کاغذ قیچی .kalame .hokm
+  گیت‌هاب: .گیت دانلود .گیت یوزر
+  کریپتو: .ترون .چک ولت .ولت .ولت ها .افزودن ولت .حذف ولت .پنل ولت
+  تبچی: .پنل تبچی (commands list ends here per screenshots)
