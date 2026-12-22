@@ -106,14 +106,15 @@ class MyTelegramClient:
                 "صفحه‌ی ساخت اپ پیدا نشد؛ شاید تلگرام موقتاً ساخت اپ رو "
                 "محدود کرده. بعداً دوباره تلاش کن یا دستی از my.telegram.org بساز.")
         last = ""
-        for attempt in range(3):
+        for attempt in range(1):
             name = shortname + _secrets.token_hex(3)
             last = self._post("/apps/create", {
                 "hash": form_hash, "app_title": title,
                 "app_shortname": name,
                 "app_url": "https://github.com/amirreza-anari/miki-self",
                 "app_platform": "desktop",
-                "app_desc": "Personal Telegram self, self-hosted",
+                "app_desc": "Miki Self is a personal Telegram automation tool "
+                "that runs on my own server for my own account.",
             })
             page = self._get("/apps")
             api_id, api_hash = parse_app_credentials(page)
@@ -130,7 +131,8 @@ class MyTelegramClient:
             detail = ""
         detail = detail[:200]
         raise RuntimeError(
-            "اپ ساخته نشد؛ تلگرام گاهی ساخت اپ از سرور رو محدود می‌کنه. "
+            "اپ ساخته نشد. تلگرام ساخت اپ رو وقتی آی‌پی سرور با کشور شماره یکی نیست "
+            "(مثلاً شماره ایران و سرور خارج) یا بعد از چند تلاش پی‌درپی، بدون دلیل مشخص رد می‌کنه. "
             "چند دقیقه بعد دوباره تلاش کن، یا از مرورگر خودت در "
             "my.telegram.org بساز و دستی وارد کن."
             + (f" پاسخ تلگرام: {detail}" if detail else ""))
