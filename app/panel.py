@@ -49,48 +49,48 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
 <style>
 *{{box-sizing:border-box}}
 body{{margin:0;min-height:100vh;display:flex;align-items:center;
-justify-content:center;padding:24px 16px;color:#e6e8eb;background:#12122b;
+justify-content:center;padding:24px 16px;color:#e8edf2;background:#0b0f14;
 font-family:Vazirmatn,Tahoma,system-ui,sans-serif;font-size:16px;line-height:1.8}}
-.card{{width:100%;max-width:480px;background:#1a1a36;
-border:1px solid rgba(230,232,235,.08);border-radius:16px;padding:32px}}
+.card{{width:100%;max-width:480px;background:#11161d;
+border:1px solid rgba(232,237,242,.08);border-radius:16px;padding:32px}}
 .brand{{display:flex;align-items:center;gap:12px;margin-bottom:24px}}
 .mark{{width:44px;height:44px;border-radius:12px;
 display:flex;align-items:center;justify-content:center;flex:none}}
 .mark svg{{width:20px;height:20px;fill:#fff;transform:scaleX(-1)}}
 h2{{margin:0;font-size:20px;font-weight:600;line-height:1.4}}
-.sub{{color:#9aa1a9;margin:0;font-size:14px}}
+.sub{{color:#94a3b8;margin:0;font-size:14px}}
 p{{margin:0 0 16px}}
-label{{display:block;margin:16px 0 8px;color:#c9ced4;font-size:14px;font-weight:500}}
+label{{display:block;margin:16px 0 8px;color:#cbd5e1;font-size:14px;font-weight:500}}
 input{{width:100%;padding:12px 16px;border-radius:10px;font-size:16px;
-font-family:inherit;border:1px solid rgba(230,232,235,.14);
-background:#12122b;color:#e6e8eb;direction:ltr;text-align:end;
+font-family:inherit;border:1px solid rgba(232,237,242,.14);
+background:#0b0f14;color:#e8edf2;direction:ltr;text-align:end;
 transition:border-color .15s ease}}
-input:focus{{outline:none;border-color:#14b8b2;
-box-shadow:0 0 0 3px rgba(20,184,178,.20)}}
+input:focus{{outline:none;border-color:#2dd4bf;
+box-shadow:0 0 0 3px rgba(45,212,191,.18)}}
 button{{width:100%;margin-top:24px;padding:12px;border:0;border-radius:10px;
 font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;
-color:#fff;background:#0e948f;transition:background .15s ease}}
-button:hover{{background:#14b8b2}}
+color:#0b0f14;background:#e8edf2;transition:background .15s ease}}
+button:hover{{background:#ffffff}}
 button:active{{transform:scale(.99)}}
-a{{color:#3fd0c9;text-decoration:none}}
+a{{color:#5eead4;text-decoration:none}}
 a:hover{{text-decoration:underline}}
-.note{{background:#1c2126;border:1px solid rgba(230,232,235,.08);
-border-radius:12px;padding:16px;font-size:14px;color:#c9ced4}}
+.note{{background:#161d26;border:1px solid rgba(232,237,242,.08);
+border-radius:12px;padding:16px;font-size:14px;color:#cbd5e1}}
 .err{{background:#26191b;border:1px solid rgba(240,120,120,.25);
 border-radius:12px;padding:16px;color:#f2c4c4;font-size:15px}}
 .steps{{display:flex;gap:8px;margin:0 0 24px}}
-.steps span{{flex:1;height:4px;border-radius:2px;background:rgba(230,232,235,.12)}}
-.steps span.on{{background:#14b8b2}}
+.steps span{{flex:1;height:4px;border-radius:2px;background:rgba(232,237,242,.12)}}
+.steps span.on{{background:#2dd4bf}}
 ul{{padding-inline-start:20px;margin:0 0 16px}}
 code{{direction:ltr;unicode-bidi:embed;font-family:ui-monospace,monospace}}
 .phone{{display:flex;gap:8px}}
 .phone #cc{{width:88px;flex:none;text-align:center}}
-.hint{{color:#9aa1a9;font-size:14px;margin:8px 0 0}}
+.hint{{color:#94a3b8;font-size:14px;margin:8px 0 0}}
 .steplabels{{display:flex;gap:8px;margin:-16px 0 24px}}
-.steplabels span{{flex:1;font-size:13px;color:#6e767f}}
-.steplabels span.on{{color:#c9ced4;font-weight:500}}
+.steplabels span{{flex:1;font-size:13px;color:#64748b}}
+.steplabels span.on{{color:#cbd5e1;font-weight:500}}
 .spinner{{width:20px;height:20px;border-radius:50%;margin:8px 0 16px;
-border:3px solid rgba(230,232,235,.15);border-top-color:#14b8b2;
+border:3px solid rgba(232,237,242,.15);border-top-color:#2dd4bf;
 animation:spin .8s linear infinite}}
 @keyframes spin{{to{{transform:rotate(360deg)}}}}
 button[disabled]{{opacity:.6;cursor:wait}}
