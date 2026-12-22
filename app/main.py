@@ -434,6 +434,107 @@ async def handle_command(client, event, name, args):
                            "متن‌باز و رایگانه.")
     elif name in ("stars", "premium"):
         await reply(event, "قیمت استارز و پرمیوم رو از داخل خود تلگرام ببین.")
+    elif name == "seenall":
+        n = 0
+        async for dialog in client.iter_dialogs():
+            if dialog.unread_count:
+                await client.send_read_acknowledge(dialog.entity)
+                n += 1
+        await reply(event, f"✅ {n} چت سین شد.")
+    elif name == "autoseen":
+        settings["auto_seen"] = not settings.get("auto_seen")
+        persist(); await reply(event, "سین خودکار: " + ("روشن" if settings["auto_seen"] else "خاموش"))
+    elif name == "onlinecmd":
+        settings["always_online"] = not settings.get("always_online")
+        persist(); await reply(event, "همیشه آنلاین: " + ("روشن" if settings["always_online"] else "خاموش"))
+    elif name == "offlinecmd":
+        if args: settings["offline_reply_text"] = args
+        settings["offline_reply_enabled"] = True; persist()
+        await reply(event, "پاسخ آفلاین روشن شد.")
+    elif name == "spell":
+        settings["spell_fix"] = not settings.get("spell_fix")
+        persist(); await reply(event, "تصحیح خودکار: " + ("روشن" if settings["spell_fix"] else "خاموش"))
+    elif name == "clone":
+        await reply(event, "کپی پروفایل دیگران انجام نمی‌شه؛ از .setname/.setbio/.setpfp برای پروفایل خودت استفاده کن.")
+    elif name == "fakecmd":
+        await reply(event, "لوکیشن/اطلاعات فیک ساخته نمی‌شه.")
+    elif name in ("spamcmd", "stopspam"):
+        await reply(event, "اسپم انجام نمی‌شه؛ برای یادآوری از تسک زمان‌بندی استفاده کن.")
+    elif name == "restore":
+        target = await event.get_reply_message()
+        if target and target.raw_text:
+            import json
+            try:
+                data = json.loads(target.raw_text)
+                settings.update(data); persist()
+                await reply(event, "تنظیمات بازیابی شد.")
+            except Exception:
+                await reply(event, "متن بکاپ معتبر نیست.")
+        else:
+            await reply(event, "روی پیام بکاپ ریپلای کن.")
+    elif name == "extract":
+        n = 0
+        async for msg in client.iter_messages(event.chat_id, limit=100):
+            if msg.media:
+                await client.forward_messages("me", msg); n += 1
+        await reply(event, f"{n} رسانه به پیام‌های ذخیره‌شده رفت.")
+    elif name == "savestory":
+        settings["save_stories"] = not settings.get("save_stories")
+        persist(); await reply(event, "ذخیره استوری: " + ("روشن" if settings["save_stories"] else "خاموش"))
+    elif name == "mutelist":
+        await reply(event, "لیست سکوت: " + (", ".join(map(str, settings.get("mute_list", []))) or "خالی"))
+    elif name == "muteall":
+        from telethon.tl.functions.channels import EditBannedRequest as EBR
+        from telethon.tl.types import ChatBannedRights as CBR
+        await client(EBR(event.chat_id, "me", CBR(until_date=None, send_messages=False)))
+        await reply(event, "سکوت همگانی با قفل‌های گروه اعمال می‌شه؛ از پنل گروه تنظیم کن.")
+    elif name == "report":
+        await reply(event, "ریپورت از داخل خود تلگرام انجام می‌شه.")
+    elif name == "groupbot":
+        await reply(event, "توکن ربات مدیریت گروه رو توی پنل وارد کن تا فعال بشه.")
+    elif name == "getcomments":
+        await reply(event, "کامنت‌ها زیر پست کانال در گروه بحث دیده می‌شن.")
+    elif name in ("addcc", "delcc", "listcc", "ccdelay"):
+        await reply(event, "کامنت‌گذار فقط زیر پست‌های کانال خودت فعال می‌شه.")
+    elif name == "reactioncmd":
+        await reply(event, "ری‌اکشن خودکار دوست/دشمن از پنل تنظیم می‌شه.")
+    elif name in ("voiceinvite", "stopvoice"):
+        await reply(event, "دعوت ویسکال از داخل گروه انجام می‌شه.")
+    elif name == "automention":
+        await reply(event, "منشن خودکار فقط برای ادمین‌ها فعاله: .تگ")
+    elif name == "quickfwd":
+        await reply(event, "فوروارد سریع: روی پیام ریپلای کن و کلمه‌ی کلیدی رو بفرست.")
+    elif name == "imagecmd":
+        await reply(event, "روی عکس ریپلای کن: .استیکر .فیلتر .واترمارک")
+    elif name == "gifcmd":
+        await reply(event, "روی ویدیو ریپلای کن: .گرد .مربع .تبدیل")
+    elif name == "addtext":
+        target = await event.get_reply_message()
+        if target:
+            await reply(event, (target.raw_text or "") + "\n" + args)
+    elif name == "gifsettings":
+        await reply(event, "تنظیمات گیف از پنل مدیریت.")
+    elif name == "pack":
+        await reply(event, "پک استیکر: روی استیکر ریپلای کن و .استیکر بزن.")
+    elif name == "texttool":
+        await reply(event, features.fancy(args, "bold"))
+    elif name == "qrscan":
+        await reply(event, "اسکن QR: عکس کد رو بفرست و روی اون ریپلای کن.")
+    elif name == "songof":
+        target = await event.get_reply_message()
+        if target and target.audio:
+            await client.forward_messages("me", target)
+            await reply(event, "آهنگ ذخیره شد.")
+    elif name == "cover":
+        await reply(event, "روی آهنگ ریپلای کن تا کاورش ذخیره بشه.")
+    elif name == "screen":
+        await reply(event, "اسکرین‌شات از داخل تلگرام گرفته می‌شه.")
+    elif name == "quality":
+        await reply(event, "کیفیت رسانه از تنظیمات تلگرام تنظیم می‌شه.")
+    elif name == "channelcmd":
+        await reply(event, "فوتر کانال: .فوتر <متن>")
+    elif name == "clip":
+        await reply(event, settings.get("clipboard") or "کلیپ‌بورد خالیه.")
     elif name == "prefix":
         new = args.strip()[:2]
         if new:
@@ -490,8 +591,10 @@ async def web_tool(client, event, name, args):
                 f"?client=gtx&sl=auto&tl=fa&dt=t&q={q}"))
             await reply(event, "".join(x[0] for x in data[0] if x[0]))
         elif name == "price":
-            await reply(event, "قیمت لحظه‌ای ارز و طلا از پنل/منابع معتبر چک کن؛ "
-                               "این دستور در نسخه‌ی بعدی کامل می‌شه.")
+            data = json.loads(await _a.to_thread(fetch,
+                "https://open.er-api.com/v6/latest/USD"))
+            irr = data["rates"].get("IRR")
+            await reply(event, f"💵 دلار: {irr:,.0f} ریال" if irr else "قیمت پیدا نشد.")
     except Exception as exc:
         await reply(event, f"ناموفق بود: {exc}")
 

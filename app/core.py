@@ -60,6 +60,25 @@ ALIASES = {
     "اسکرین": "screen", "کیفیت": "quality", "پک": "pack",
     "درگاه": "gateway", "لوگو": "logo", "فروشگاه": "shop",
     "استارز": "stars", "پرمیوم": "premium",
+    "restore": "restore", "بیرون": "extract", "savestory": "savestory",
+    "q": "quickfwd", "fquick": "quickfwd", "reaction": "reactioncmd",
+    "ری": "reactioncmd", "ثبت": "story", "ویس": "voiceinvite",
+    "استاپ": "stopvoice", "اتومنش": "automention", "اتوسین": "autoseen",
+    "سین": "seenall", "بکاپ": "backup", "دریافت": "getcomments",
+    "ربات": "groupbot", "سکوت": "muteall", "mutelist": "mutelist",
+    "ریپورت": "report", "offline": "offlinecmd",
+    "image": "imagecmd", "gif": "gifcmd", "ذخیره": "save",
+    "تگ": "tagadmins", "افزودن": "addtext", "تنظیمات": "gifsettings",
+    "پک": "pack", "متن": "texttool", "اسکن": "qrscan",
+    "تقویم": "calendar", "مناسبت": "occasions",
+    "addcc": "addcc", "delcc": "delcc", "listcc": "listcc",
+    "ccdelay": "ccdelay", "spam": "spamcmd", "stopspam": "stopspam",
+    "clone": "clone", "تصحیح": "spell", "online": "onlinecmd",
+    "فیک": "fakecmd", "لوگو": "logo", "کیوار": "qr",
+    "قیمت": "price", "weather": "weather", "wiki": "wiki",
+    "translate": "translate", "ترجمه": "translate",
+    "رمزنگاری": "encrypt", "رمزگشایی": "decrypt",
+    "قرعه": "lottery", "like": "like",
 }
 
 ON_WORDS = {"روشن", "on", "فعال", "1", "true"}
@@ -164,15 +183,16 @@ def advance_task(task, now=None):
     return None
 
 
-MENU_TEXT = """🤖 Miki Self — منو (دستورها با پیشوند . شروع می‌شن)
-.راهنما — راهنمای کامل دستورها
-.وضعیت — وضعیت قابلیت‌ها
-.آنلاین روشن/خاموش — همیشه آنلاین
-.ساعت نام/بیو/خاموش — ساعت کنار نام یا داخل بیو
-.سین روشن/خاموش — سین خودکار
-.آفلاین روشن/خاموش — پاسخ خودکار آفلاین
-.پاسخ ثبت <کلید> = <متن> — پاسخ سریع
-.فوروارد ثبت <کلید> = <چت> — فوروارد سریع
-.تسک ثبت <دقیقه> <چت> <متن> — ارسال زمان‌بندی‌شده
-.پیشوند <حرف> — تغییر پیشوند دستورها
-.خاموش — خاموش کردن سلف (با .روشن برمی‌گرده)"""
+MENU_TEXT = """🤖 Miki Self — منو (پیشوند دستورها: .)
+عمومی: .ping .alive .منو .راهنما .وضعیت .خاموش .روشن .پیشوند
+پروفایل: .setname .setbio .setpfp .delpfp .nameclock .bioclock .بولد .نقل .فونت
+ابزار: .calc .time .تقویم .کیوار .رمزنگاری .رمزگشایی .کپی .پیست .قافیه
+رسانه: .استیکر .tophoto .فیلتر .واترمارک .گرد .مربع .dl .music .ذخیره
+اطلاعات: .id .whois .chatinfo .weather .wiki .ترجمه .قیمت .github .چک ولت
+اجتماعی: .setfriend .setenemy .setbuddy .unrel .like .قرعه .تگ
+مدیریت: .mute .unmute .ban .unban .block .unblock .قفل .ضد فحش .سین
+پاسخ خودکار: .جواب ثبت <کلمه> = <متن> .offline .فوتر
+سرگرمی: .dice .dart .basketball .football .bowling .slot .flip .rand .joke .fal .dooz .kalame .hokm
+هوش مصنوعی: .setaikey .ai
+پاکسازی و بکاپ: .پاکسازی .بکاپ .restore
+"""
