@@ -55,7 +55,7 @@ class MyTelegramClient:
             headers={**self.HEADERS,
                      "Content-Type": "application/x-www-form-urlencoded"})
         try:
-            with self.opener.open(request, timeout=30) as response:
+            with self.opener.open(request, timeout=20) as response:
                 return response.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", "replace")[:300]
@@ -64,7 +64,7 @@ class MyTelegramClient:
 
     def _get(self, path):
         request = urllib.request.Request(BASE + path, headers=self.HEADERS)
-        with self.opener.open(request, timeout=30) as response:
+        with self.opener.open(request, timeout=20) as response:
             return response.read().decode("utf-8", "replace")
 
     def send_code(self, phone):

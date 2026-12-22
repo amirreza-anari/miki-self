@@ -14,6 +14,7 @@ import hmac
 import html
 import os
 import secrets as pysecrets
+import threading
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
@@ -25,6 +26,7 @@ from .secrets_store import (is_configured, load_secrets, save_secrets,
 
 # In-memory wizard state only; the login code itself is never kept.
 _pending = {}
+_job = {}  # async wizard job: {"state": working|done|error, "error": str}
 
 SETUP_TOKEN = os.environ.get("SETUP_TOKEN") or pysecrets.token_urlsafe(18)
 
@@ -113,6 +115,19 @@ class Handler(BaseHTTPRequestHandler):
                 '<input name="token" style="width:100%">'
                 "<br><br><button>ورود</button></form>")
             return
+        if self.path == "/wizard/working":
+            job = _job.get("wizard", {})
+            if job.get("state") == "working":
+                self._send("<p><b>در حال ساخت api_id و api_hash…</b></p>"
+                           "<p class=note>این مرحله گاهی یک دقیقه طول می‌کشه. "
+                           "صفحه خودش تازه می‌شه؛ نبندش.</p>"
+                           "<script>setTimeout(()=>location.reload(),3000)</script>")
+            elif job.get("state") == "error":
+                self._send(f"<p class=err>ناموفق بود: {html.escape(job.get('error',''))}</p>"
+                           '<p><a href="/">تلاش دوباره</a></p>')
+            else:
+                self._send("<p>در حال انتقال…</p><script>location='/'</script>")
+            return
         if is_configured():
             s = load_settings()
             rows = "".join(
@@ -185,19 +200,24 @@ class Handler(BaseHTTPRequestHandler):
                            status=400)
                 return
             client, phone, random_hash = state
-            try:
-                client.login(phone, random_hash, form.get("code", "").strip())
-                api_id, api_hash = client.fetch_or_create_app()
-            except Exception as exc:
-                self._send(f"<p>ناموفق بود: {html.escape(str(exc))}</p>"
-                           '<p><a href="/">تلاش دوباره</a></p>', status=502)
-                return
-            secrets = load_secrets() or {}
-            secrets.update({"api_id": api_id, "api_hash": api_hash})
-            save_secrets(secrets)
-            self._send("<p>✅ api_id و api_hash اکانتت آماده شد و روی همین "
-                       "سرور ذخیره شد.</p><p><b>قدم ۳ از ۳ — ربات مدیریت</b></p>"
-                       + SETUP_FORM.format(errors=""))
+            code = form.get("code", "").strip()
+            # Run in background: my.telegram.org can be slow, and proxies
+            # (Cloudflare) cut long requests with a 502.
+            _job["wizard"] = {"state": "working"}
+            def work():
+                try:
+                    client.login(phone, random_hash, code)
+                    api_id, api_hash = client.fetch_or_create_app()
+                except Exception as exc:
+                    _job["wizard"] = {"state": "error", "error": str(exc)}
+                    return
+                secrets = load_secrets() or {}
+                secrets.update({"api_id": api_id, "api_hash": api_hash})
+                save_secrets(secrets)
+                _job["wizard"] = {"state": "done"}
+            threading.Thread(target=work, daemon=True).start()
+            self._send("<p>در حال انتقال…</p>"
+                       "<script>location='/wizard/working'</script>")
             return
         if self.path == "/setup" and self._authed():
             dev_api = None
