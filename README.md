@@ -4,88 +4,90 @@
 
 # Miki Self
 
-**سلف تلگرام متن‌باز که روی سرور خودت اجرا می‌شه، برای اکانت خودت.**
+**An open-source Telegram self that runs on your own server, for your own account.**
 
-بدون اشتراک، بدون سرور واسطه، بدون اشتراک‌گذاری هیچ اطلاعاتی بین کاربرها.
-هر کس نسخه‌ی خودش رو دیپلوی می‌کنه؛ api_id، سشن، تنظیمات و ربات مدیریت، همه مال خودشه.
+No subscription, no middleman server, nothing shared between users.
+Everyone deploys their own copy — your api_id, session, settings and management bot are all yours.
 
 [![Docker image](https://img.shields.io/badge/ghcr.io-miki--self-blue?logo=docker)](https://github.com/amirreza-anari/miki-self/pkgs/container/miki-self)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue?logo=python)](https://www.python.org)
 
+<p><b>English</b> · <a href="README.fa.md">فارسی</a></p>
+
 </div>
 
 ---
 
-## چرا Miki Self؟
+## Why Miki Self?
 
-سلف‌های آماده روی سرور صاحب‌شون اجرا می‌شن؛ یعنی سشن اکانتت دست یک نفر دیگه‌ست و هر وقت خواست می‌تونه قطعش کنه یا پول بیشتری بخواد. Miki Self برعکسه: کدش متن‌بازه، روی سرور خودت اجرا می‌شه و هیچ‌کس جز تو به اکانتت دسترسی نداره.
+Ready-made Telegram "self" services run on their owner's server. Your account session sits on someone else's machine, and they can cut you off or raise the price whenever they like. Miki Self is the opposite: the code is open source, it runs on your server, and nobody but you has access to your account.
 
-راه‌اندازی هم برای کاربر غیرفنی طراحی شده: دیپلوی کن، آدرس سرور رو باز کن، ویزارد فارسی سه قدمه رو برو. نه SSH لازم داری، نه ترمینال، نه رفتن به my.telegram.org.
+Setup is built for non-technical users: deploy it, open the server address, and walk through a three-step wizard. No SSH, no terminal, no trip to my.telegram.org.
 
-## قابلیت‌ها
+## Features
 
-- **همیشه آنلاین** — وضعیت آنلاین اکانت رو نگه می‌داره
-- **ساعت در اسم و بیو** — ساعت تهران به‌صورت زنده در نام یا بیو
-- **سین خودکار** — پیام‌های دریافتی خودکار خوانده می‌شن
-- **پاسخ آفلاین** — وقتی نیستی، به پیام‌ها با متن دلخواهت جواب می‌ده (با فاصله‌ی ضد اسپم برای هر چت)
-- **پاسخ سریع** — کلمه‌ی کلیدی تایپ کن، متن آماده‌ت ارسال می‌شه
-- **فوروارد سریع** — با کلمه‌ی کلیدی روی پیام ریپلای کن، به مقصد دلخواه فوروارد می‌شه
-- **کار زمان‌بندی‌شده** — پیام یا دستور در زمان مشخص، یک‌باره یا تکراری
-- **کلید خاموشی** — با یک دستور همه‌چیز متوقف می‌شه
-- **ربات مدیریت** — همه‌ی قابلیت‌ها با دکمه‌های شیشه‌ای از داخل تلگرام روشن و خاموش می‌شن
-- **پیشوند و نام دستور دلخواه** — پیش‌فرض `.` است و قابل تغییره
+- **Always online** — keeps your account's online status up
+- **Clock in name and bio** — a live Tehran clock in your last name or bio
+- **Auto-seen** — incoming messages are marked read automatically
+- **Offline reply** — answers messages with your text while you're away, with a per-chat anti-spam cooldown
+- **Quick reply** — type a keyword, your prepared text is sent
+- **Quick forward** — reply to a message with a keyword to forward it to a chosen destination
+- **Scheduled tasks** — send a message or run a command at a set time, once or recurring
+- **Kill switch** — one command stops everything
+- **Management bot** — toggle every feature from inline buttons inside Telegram
+- **Custom prefix and command names** — the default prefix is `.` and it's changeable
 
-دستورها داخل هر چتی کار می‌کنن؛ کافیه خودت تایپشون کنی:
+Commands work in any chat; you just type them yourself:
 
 ```
-.منو        منوی دستورها
-.راهنما     راهنمای کامل
-.وضعیت      وضعیت قابلیت‌ها
-.خاموش      توقف همه‌چیز
-.روشن       شروع دوباره
+.منو        command menu
+.راهنما     full help
+.وضعیت      feature status
+.خاموش      stop everything
+.روشن       start again
 ```
 
-## راه‌اندازی سریع
+## Quick start
 
-### ۱. دیپلوی کن
+### 1. Deploy
 
-ساده‌ترین راه، ایمیج داکر آماده‌ست:
+The ready-made Docker image is the simplest path:
 
 ```bash
 docker run -d --name miki-self \
   -p 8080:8080 \
   -v miki-self-data:/app/data \
-  -e SETUP_TOKEN=یک-توکن-دلخواه-خودت \
+  -e SETUP_TOKEN=choose-your-own-token \
   ghcr.io/amirreza-anari/miki-self:latest
 ```
 
-روی پلتفرم‌های ابری هم با همین ایمیج کار می‌کنه؛ فقط پورت `8080`، پوشه‌ی داده‌ی `/app/data` و متغیر `SETUP_TOKEN` رو تنظیم کن. فایل‌های آماده‌ی Render و Fly.io هم توی ریپو هستن (`render.yaml` و `fly.toml`) و برای سرور شخصی با دامنه، `docker-compose.caddy.yml` با HTTPS خودکار.
+It works the same on cloud platforms with this image — set port `8080`, a data folder at `/app/data`, and the `SETUP_TOKEN` variable. Ready-made files for Render and Fly.io are in the repo (`render.yaml`, `fly.toml`), plus `docker-compose.caddy.yml` for a personal server with a domain and automatic HTTPS.
 
-### ۲. ویزارد رو کامل کن
+### 2. Complete the wizard
 
-آدرس سرور رو باز کن و توکن راه‌اندازی رو بزن. بعد سه قدم:
+Open the server address and enter your setup token. Then three steps:
 
-1. **شماره موبایل** اکانت تلگرامت
-2. **کد ورود** — سرور خودش مستقیم به سایت رسمی my.telegram.org وصل می‌شه و api_id و api_hash اکانت خودت رو می‌سازه. اگه تلگرام ساخت اپ رو موقتاً رد کرد، سرور خودش هر ۳۰ دقیقه دوباره تلاش می‌کنه تا ساخته بشه؛ لازم نیست کاری بکنی.
-3. **ربات مدیریت** — توکن رباتی که از ‎@BotFather‎ ساختی و آیدی عددی خودت
+1. **Phone number** of your Telegram account
+2. **Login code** — the server connects directly to the official my.telegram.org and creates your own api_id and api_hash. If Telegram temporarily rejects app creation, the server retries by itself every 30 minutes until it succeeds; you don't need to do anything.
+3. **Management bot** — the token of a bot you created with @BotFather, and your numeric Telegram ID
 
-### ۳. وارد شو
+### 3. Log in
 
-به ربات مدیریتت پیام بده و `/login` رو بزن؛ یک لینک QR می‌گیری که با تلگرام خودت تأییدش می‌کنی. از اونجا به بعد همه‌چیز از داخل همون ربات مدیریت می‌شه.
+Message your management bot and send `/login`. You'll get a QR login link to approve in your Telegram app. From then on, everything is managed from inside that bot.
 
-## امنیت، بدون شعار
+## Security, plainly
 
-- کد ورودت فقط از سرور خودت به سایت رسمی my.telegram.org ارسال می‌شه؛ ذخیره نمی‌شه و به هیچ ربات یا شخص دیگه‌ای نمی‌رسه.
-- هیچ api_id یا سشن مشترکی بین کاربرها نیست؛ هر نصب کاملاً مستقله.
-- پنل راه‌اندازی با توکنی که خودت انتخاب می‌کنی محافظت می‌شه و قدم کد فقط روی HTTPS یا اتصال محلی کار می‌کنه.
-- نسخه‌های رسمی فقط از همین ریپو منتشر می‌شن. نسخه‌ای که از جای دیگه گرفتی و کد ورود می‌خواد، به احتمال زیاد ابزار دزدی اکانته.
+- Your login code goes only from your own server to the official my.telegram.org. It is never stored and never reaches any bot or third party.
+- There is no shared api_id or session between users; every install is fully independent.
+- The setup panel is protected by a token you choose, and the code step only works over HTTPS or a local connection.
+- Official releases come only from this repo. A copy from elsewhere that asks for your login code is most likely an account-theft tool.
 
-## هشدار صادقانه
+## An honest warning
 
-سلف یعنی برنامه‌ای که با اکانت شخصی تو وارد تلگرام می‌شه. تلگرام ممکنه برای اتوماسیون اکانت شخصی محدودیت بذاره، مخصوصاً اگه رفتاری شبیه اسپم داشته باشی. Miki Self قابلیت اسپم، تبلیغ انبوه یا جعل هویت نداره و نخواهد داشت. اولین تست رو با یک اکانت دوم انجام بده، نه اکانت اصلیت.
+A "self" is a program that logs into Telegram as your personal account. Telegram may restrict personal-account automation, especially anything that looks like spam. Miki Self has no spam, mass-advertising or impersonation features, and never will. Test it first on a secondary account, not your main one.
 
-## توسعه
+## Development
 
 ```bash
 git clone https://github.com/amirreza-anari/miki-self
@@ -95,23 +97,23 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m app.run_all
 ```
 
-ساختار پروژه:
+Project layout:
 
 ```
 app/
-  core.py         منطق دستورها و تنظیمات
-  main.py         اجرای سلف با Telethon
-  manager.py      ربات مدیریت
-  panel.py        پنل وب و ویزارد راه‌اندازی
-  quick_setup.py  ساخت api_id و api_hash از my.telegram.org
-  run_all.py      نقطه‌ی شروع واحد
-tests/            تست‌های واحد
+  core.py         command logic and settings
+  main.py         the self runtime (Telethon)
+  manager.py      management bot
+  panel.py        web panel and setup wizard
+  quick_setup.py  api_id/api_hash creation via my.telegram.org
+  run_all.py      single entry point
+tests/            unit tests
 ```
 
-## وضعیت پروژه
+## Project status
 
-فاز اول منتشر شده: قابلیت‌های بالا، ربات مدیریت و ویزارد راه‌اندازی. پاسخ خودکار با هوش مصنوعی و ابزارهای رسانه‌ای در فازهای بعدی میان.
+Phase 1 is out: the features above, the management bot and the setup wizard. AI auto-reply and media tools come in later phases.
 
-## مجوز
+## License
 
-[MIT](LICENSE) — استفاده، تغییر و انتشار آزاد، با حفظ نام صاحب اثر.
+[MIT](LICENSE) — use, change and share freely, keeping the copyright notice.
