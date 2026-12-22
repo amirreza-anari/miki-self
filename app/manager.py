@@ -61,13 +61,15 @@ async def run_manager():
             return
         panel_url = os.environ.get("PANEL_URL", "").rstrip("/")
         if panel_url:
-            from telethon.tl.types import (KeyboardButtonRow,
-                                           KeyboardButtonWebView,
+            from telethon.tl.types import (ButtonTypeSimpleWebView,
+                                           KeyboardButton,
+                                           KeyboardButtonRow,
                                            ReplyKeyboardMarkup)
             markup = ReplyKeyboardMarkup(
                 rows=[KeyboardButtonRow(buttons=[
-                    KeyboardButtonWebView("📱 پنل مدیریت",
-                                          f"{panel_url}/app")])],
+                    KeyboardButton("📱 پنل مدیریت",
+                                   ButtonTypeSimpleWebView(
+                                       f"{panel_url}/app"))])],
                 resize=True)
             await event.respond("🤖 پنل مدیریت سلف", buttons=markup)
         await event.respond("🤖 پنل مدیریت سلف",
