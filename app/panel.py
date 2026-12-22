@@ -82,6 +82,15 @@ border-radius:12px;padding:16px;color:#f2c4c4;font-size:15px}}
 .steps span.on{{background:#2aabee}}
 ul{{padding-inline-start:20px;margin:0 0 16px}}
 code{{direction:ltr;unicode-bidi:embed;font-family:ui-monospace,monospace}}
+.hint{{color:#9aa1a9;font-size:14px;margin:8px 0 0}}
+.steplabels{{display:flex;gap:8px;margin:-16px 0 24px}}
+.steplabels span{{flex:1;font-size:13px;color:#6e767f}}
+.steplabels span.on{{color:#c9ced4;font-weight:500}}
+.spinner{{width:20px;height:20px;border-radius:50%;margin:8px 0 16px;
+border:3px solid rgba(230,232,235,.15);border-top-color:#2aabee;
+animation:spin .8s linear infinite}}
+@keyframes spin{{to{{transform:rotate(360deg)}}}}
+button[disabled]{{opacity:.6;cursor:wait}}
 .dot{{display:inline-block;width:8px;height:8px;border-radius:50%;
 background:#3fb97f;margin-inline-end:8px}}
 @media (max-width:520px){{.card{{padding:24px 20px}}}}
@@ -89,7 +98,12 @@ background:#3fb97f;margin-inline-end:8px}}
 </style></head><body><main class="card">
 <div class="brand"><div class="mark"><svg viewBox="0 0 24 24"><path d="M21.9 4.4 19 19.1c-.2 1-.8 1.2-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.4-4.7L18.4 6.7c.4-.3-.1-.5-.6-.2L7.3 13.2 2.8 11.8c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 1.3.8Z"/></svg></div>
 <div><h2>Miki Self</h2><p class="sub">راه‌اندازی سلف شخصی تلگرام</p></div></div>
-{body}</main></body></html>"""
+{body}</main><script>
+document.querySelectorAll('form').forEach(f=>f.addEventListener('submit',()=>{{
+const b=f.querySelector('button');if(b){{b.disabled=true;b.textContent='در حال انجام…'}}}}));
+const first=document.querySelector('input:not([type=hidden])');
+if(first&&matchMedia('(pointer:fine)').matches)first.focus();
+</script></body></html>"""
 
 SETUP_FORM = """
 <p>۱) توی تلگرام به <b>@BotFather</b> پیام بده و یک ربات مدیریت بساز؛ توکنش رو اینجا بذار.<br>
@@ -99,10 +113,10 @@ SETUP_FORM = """
 کد ورود تلگرامت رو هیچ‌جا وارد نکن؛ لاگین سلف بعداً با اسکن QR از داخل ربات مدیریت انجام می‌شه.</p>
 {errors}
 <form method="post" action="/setup">
-<label>توکن ربات مدیریت<br><input name="bot_token" style="width:100%" required></label><br><br>
-<label>آیدی عددی مالک<br><input name="owner_id" style="width:100%" required></label><br><br>
-<label>api_id (اگه روی سرور از قبل تنظیم شده، خالی بذار)<br><input name="api_id" style="width:100%"></label><br><br>
-<label>api_hash (اگه روی سرور از قبل تنظیم شده، خالی بذار)<br><input name="api_hash" style="width:100%"></label><br><br>
+<label>توکن ربات مدیریت<br><input id=bot_token name="bot_token" autocomplete="off" placeholder="123456:ABC-DEF…" required></label><br><br>
+<label>آیدی عددی مالک<br><input id=owner_id name="owner_id" inputmode="numeric" placeholder="123456789" required></label><br><br>
+<label>api_id (اگه روی سرور از قبل تنظیم شده، خالی بذار)<br><input id=api_id name="api_id" inputmode="numeric"></label><br><br>
+<label>api_hash (اگه روی سرور از قبل تنظیم شده، خالی بذار)<br><input id=api_hash name="api_hash" autocomplete="off"></label><br><br>
 <button type="submit">ذخیره و اتصال ربات</button></form>"""
 
 
@@ -130,13 +144,13 @@ class Handler(BaseHTTPRequestHandler):
             self._send(
                 "<p>توکن راه‌اندازی رو که توی کنسول سرور چاپ شده وارد کن:</p>"
                 '<form method="post" action="/auth">'
-                '<input name="token" style="width:100%">'
+                '<input id=token name="token" type="password" autocomplete="off" required>'
                 "<br><br><button>ورود</button></form>")
             return
         if self.path == "/wizard/sending":
             job = _job.get("phone", {})
             if job.get("state") == "working":
-                self._send("<p><b>در حال ارسال کد…</b></p>"
+                self._send("<div class=spinner></div><p><b>در حال ارسال کد…</b></p>"
                            "<script>setTimeout(()=>location.reload(),3000)</script>")
             elif job.get("state") == "error":
                 err = job.get("error", "")
@@ -151,11 +165,11 @@ class Handler(BaseHTTPRequestHandler):
                            '<p><a href="/">تلاش دوباره</a></p>')
             elif "wizard" in _pending:
                 self._send(
-                "<div class=steps><span class=on></span><span class=on></span><span></span></div>"
+                "<div class=steps><span class=on></span><span class=on></span><span></span></div><div class=steplabels><span class=on>شماره موبایل</span><span class=on>کد ورود</span><span>ربات مدیریت</span></div>"
                 "<p><b>قدم ۲ از ۳ — کد ورود</b></p>"
                 "<p>کدی که توی تلگرامت اومد رو وارد کن:</p>"
                 '<form method="post" action="/wizard/code">'
-                '<input name="code" style="width:100%" required>'
+                '<input id=code name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" required>'
                 "<br><br><button>ادامه</button></form>")
             else:
                 self._send("<p>در حال انتقال…</p><script>location='/'</script>")
@@ -163,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/wizard/working":
             job = _job.get("wizard", {})
             if job.get("state") == "working":
-                self._send("<p><b>در حال ساخت api_id و api_hash…</b></p>"
+                self._send("<div class=spinner></div><p><b>در حال ساخت api_id و api_hash…</b></p>"
                            "<p class=note>این مرحله گاهی یک دقیقه طول می‌کشه. "
                            "صفحه خودش تازه می‌شه؛ نبندش.</p>"
                            "<script>setTimeout(()=>location.reload(),3000)</script>")
@@ -192,7 +206,7 @@ class Handler(BaseHTTPRequestHandler):
                        + SETUP_FORM.format(errors=""))
         else:
             self._send(
-                "<div class=steps><span class=on></span><span></span><span></span></div>"
+                "<div class=steps><span class=on></span><span></span><span></span></div><div class=steplabels><span class=on>شماره موبایل</span><span>کد ورود</span><span>ربات مدیریت</span></div>"
                 "<p><b>قدم ۱ از ۳ — شماره موبایل</b></p>"
                 "<p class=note>کد ورودت فقط از همین سرور به سایت رسمی "
                 "my.telegram.org ارسال می‌شه تا api_id و api_hash "
@@ -201,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
                 "روی سرور خودت باز کن.</p>"
                 '<form method="post" action="/wizard/phone">'
                 '<label>شماره با کد کشور (مثل +98912...)<br>'
-                '<input name="phone" style="width:100%" required></label>'
+                '<input id=phone name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+98 912 345 6789" required></label>'
                 "<br><br><button>ارسال کد ورود</button></form>"
                 '<p><a href="/?manual=1">api_id و api_hash رو خودم دارم، '
                 "دستی وارد می‌کنم</a></p>")
@@ -236,11 +250,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if False:
             self._send(
-                "<div class=steps><span class=on></span><span class=on></span><span></span></div>"
+                "<div class=steps><span class=on></span><span class=on></span><span></span></div><div class=steplabels><span class=on>شماره موبایل</span><span class=on>کد ورود</span><span>ربات مدیریت</span></div>"
                 "<p><b>قدم ۲ از ۳ — کد ورود</b></p>"
                 "<p>کدی که توی تلگرامت اومد رو وارد کن:</p>"
                 '<form method="post" action="/wizard/code">'
-                '<input name="code" style="width:100%" required>'
+                '<input id=code name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" required>'
                 "<br><br><button>ادامه</button></form>")
             return
         if self.path == "/wizard/code" and self._authed():
