@@ -8,6 +8,7 @@ never stored or logged, and never goes to any bot or third party.
 import http.cookiejar
 import json
 import re
+import secrets as _secrets
 import urllib.parse
 import urllib.request
 
@@ -98,17 +99,28 @@ class MyTelegramClient:
             raise RuntimeError(
                 "صفحه‌ی ساخت اپ پیدا نشد؛ شاید تلگرام موقتاً ساخت اپ رو "
                 "محدود کرده. بعداً دوباره تلاش کن یا دستی از my.telegram.org بساز.")
-        self._post("/apps/create", {
-            "hash": form_hash, "app_title": title,
-            "app_shortname": shortname, "app_url": "",
-            "app_platform": "desktop", "app_desc": "",
-        })
-        page = self._get("/apps")
-        api_id, api_hash = parse_app_credentials(page)
-        if not api_id:
-            raise RuntimeError("اپ ساخته نشد؛ تلگرام گاهی خطای عمومی می‌ده، "
-                               "چند دقیقه بعد دوباره تلاش کن.")
-        return api_id, api_hash
+        last = ""
+        for attempt in range(3):
+            name = shortname + _secrets.token_hex(3)
+            last = self._post("/apps/create", {
+                "hash": form_hash, "app_title": title,
+                "app_shortname": name,
+                "app_url": "https://github.com/amirreza-anari/miki-self",
+                "app_platform": "desktop",
+                "app_desc": "Personal Telegram self, self-hosted",
+            })
+            page = self._get("/apps")
+            api_id, api_hash = parse_app_credentials(page)
+            if api_id:
+                return api_id, api_hash
+            form_hash = parse_create_form_hash(page) or form_hash
+        detail = re.sub(r"<[^>]+>", " ", last)
+        detail = re.sub(r"\s+", " ", detail).strip()[:200]
+        raise RuntimeError(
+            "اپ ساخته نشد؛ تلگرام گاهی ساخت اپ از سرور رو محدود می‌کنه. "
+            "چند دقیقه بعد دوباره تلاش کن، یا از مرورگر خودت در "
+            "my.telegram.org بساز و دستی وارد کن."
+            + (f" پاسخ تلگرام: {detail}" if detail else ""))
 
 
 def main():
