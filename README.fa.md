@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="Miki Self" width="160">
+<img src="assets/logo.png?v=2" alt="Miki Self" width="160">
 
 # Miki Self
 
