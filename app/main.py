@@ -632,7 +632,11 @@ async def main():
                       f"بعد: {event.raw_text}")
         msg_cache[event.message.id] = event.message
 
-    await client.start(phone=env.get("TG_PHONE") or None)
+    await client.connect()
+    if not await client.is_user_authorized():
+        print("سلف هنوز لاگین نشده؛ از پنل با شماره و کد وارد شو.")
+        await client.disconnect()
+        return 2
     me = await client.get_me()
     print(f"سلف روشنه برای {me.first_name} (@{me.username}). منو: {settings['prefix']}منو")
     asyncio.create_task(presence_loop(client))

@@ -14,14 +14,18 @@ from .secrets_store import is_configured
 
 
 async def supervisor():
-    started = False
+    manager_started = False
+    self_task = None
     while True:
-        if is_configured() and not started:
-            started = True
-            asyncio.create_task(run_manager())
-            asyncio.create_task(self_main.main())
-            print("راه‌اندازی کامل شد؛ ربات مدیریت و سلف روشن شدن.")
-        await asyncio.sleep(3)
+        if is_configured():
+            if not manager_started:
+                manager_started = True
+                asyncio.create_task(run_manager())
+                print("ربات مدیریت روشن شد.")
+            if self_task is None or self_task.done():
+                # Retry until the owner logs the self in from the panel.
+                self_task = asyncio.create_task(self_main.main())
+        await asyncio.sleep(10)
 
 
 def main():
