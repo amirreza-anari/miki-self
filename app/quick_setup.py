@@ -30,6 +30,21 @@ def parse_app_credentials(html_text):
                            html_text)
     if id_match and hash_match:
         return int(id_match.group(1)), hash_match.group(1)
+    # New dashboard markup: credentials shown as plain values.
+    text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html_text,
+                  flags=re.S | re.I)
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text))
+    m = re.search(r"api_id\D{0,40}(\d{5,})", text, re.I)
+    h = re.search(r"api_hash\D{0,40}([0-9a-fA-F]{32})", text, re.I)
+    if m and h:
+        return int(m.group(1)), h.group(1)
+    # Last resort: a lone 32-hex token plus a lone long number on a page
+    # that already lists an existing app.
+    if "created" in text and "Credentials" in text:
+        hashes = re.findall(r"\b([0-9a-f]{32})\b", text)
+        ids = re.findall(r"\b(\d{6,10})\b", text)
+        if hashes and ids:
+            return int(ids[0]), hashes[0]
     return None, None
 
 
@@ -158,7 +173,7 @@ class MyTelegramClient:
                           flags=re.S | re.I)
         text0 = re.sub(r"\s+", " ",
                        re.sub(r"<[^>]+>", " ", cleaned0)).strip()
-        print(f"پاسخ ساخت اپ: {text0[:400]}", flush=True)
+        print(f"پاسخ ساخت اپ: {text0[:1500]}", flush=True)
         page = self._get("/apps")
         api_id, api_hash = parse_app_credentials(page)
         if api_id:
