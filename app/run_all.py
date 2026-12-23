@@ -12,7 +12,7 @@ from . import main as self_main
 from .bots import run_anon_bot, run_group_bot
 from .manager import run_manager
 from .panel import serve as serve_panel
-from .secrets_store import is_configured
+from .secrets_store import is_configured, load_secrets
 
 
 def _spawn(coro, name):
@@ -40,7 +40,15 @@ async def supervisor():
     }
     while True:
         if is_configured():
+            secrets = load_secrets() or {}
+            active = {"manager", "self"}
+            if secrets.get("anon_bot_token"):
+                active.add("anon")
+            if secrets.get("group_bot_token"):
+                active.add("group")
             for name, factory in factories.items():
+                if name not in active:
+                    continue
                 task = tasks.get(name)
                 if task is None or task.done():
                     tasks[name] = _spawn(factory(), name)
