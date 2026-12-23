@@ -38,6 +38,12 @@ def parse_app_credentials(html_text):
     h = re.search(r"api_hash\D{0,40}([0-9a-fA-F]{32})", text, re.I)
     if m and h:
         return int(m.group(1)), h.group(1)
+    # Values may live in input value attributes in the new dashboard.
+    values = re.findall(r'value="([^"]+)"', html_text)
+    hashes = [v for v in values if re.fullmatch(r"[0-9a-fA-F]{32}", v)]
+    ids = [v for v in values if re.fullmatch(r"\d{5,10}", v)]
+    if hashes and ids:
+        return int(ids[0]), hashes[0]
     # Last resort: a lone 32-hex token plus a lone long number on a page
     # that already lists an existing app.
     if "created" in text and "Credentials" in text:
@@ -174,6 +180,10 @@ class MyTelegramClient:
         text0 = re.sub(r"\s+", " ",
                        re.sub(r"<[^>]+>", " ", cleaned0)).strip()
         print(f"پاسخ ساخت اپ: {text0[:1500]}", flush=True)
+        shapes = [("hex32" if re.fullmatch(r"[0-9a-fA-F]{32}", v)
+                   else "num" if v.isdigit() else v[:24])
+                  for v in re.findall(r'value="([^"]+)"', last)]
+        print(f"مقادیر فرم: {shapes[:20]}", flush=True)
         page = self._get("/apps")
         api_id, api_hash = parse_app_credentials(page)
         if api_id:
