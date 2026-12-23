@@ -154,7 +154,11 @@ class MyTelegramClient:
         last = self._post("/apps/create",
                           {"hash": form_hash, **variant},
                           referer=BASE + "/apps")
-        print(f"پاسخ ساخت اپ: {last[:120]!r}", flush=True)
+        cleaned0 = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", last,
+                          flags=re.S | re.I)
+        text0 = re.sub(r"\s+", " ",
+                       re.sub(r"<[^>]+>", " ", cleaned0)).strip()
+        print(f"پاسخ ساخت اپ: {text0[:400]}", flush=True)
         page = self._get("/apps")
         api_id, api_hash = parse_app_credentials(page)
         if api_id:
