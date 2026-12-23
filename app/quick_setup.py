@@ -38,12 +38,14 @@ def parse_app_credentials(html_text):
     h = re.search(r"api_hash\D{0,40}([0-9a-fA-F]{32})", text, re.I)
     if m and h:
         return int(m.group(1)), h.group(1)
-    # Values may live in input value attributes in the new dashboard.
+    # New dashboard: api_id is plain text, api_hash is masked in text
+    # but present as an input value. Combine both sources.
     values = re.findall(r'value="([^"]+)"', html_text)
     hashes = [v for v in values if re.fullmatch(r"[0-9a-fA-F]{32}", v)]
     ids = [v for v in values if re.fullmatch(r"\d{5,10}", v)]
-    if hashes and ids:
-        return int(ids[0]), hashes[0]
+    text_id = re.search(r"api_id\D{0,40}(\d{5,})", text, re.I)
+    if hashes and (ids or text_id):
+        return int(ids[0] if ids else text_id.group(1)), hashes[0]
     # Last resort: a lone 32-hex token plus a lone long number on a page
     # that already lists an existing app.
     if "created" in text and "Credentials" in text:
