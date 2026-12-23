@@ -44,6 +44,7 @@ def _create_with_retries(client, tries=288, delay=600):
             raise RuntimeError("cancelled")
         try:
             result = client.fetch_or_create_app()
+            print("api_id/api_hash آماده شد.", flush=True)
             cookie = DATA_DIR / "mytelegram_cookies.txt"
             cookie.unlink(missing_ok=True)
             return result
