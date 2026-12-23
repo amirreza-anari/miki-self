@@ -31,7 +31,7 @@ _job = {}  # async wizard job: {"state": working|done|error, "error": str}
 _cancel = threading.Event()  # set by the panel cancel button
 
 
-def _create_with_retries(client, tries=96, delay=1800):
+def _create_with_retries(client, tries=288, delay=600):
     """Telegram often rejects app creation from datacenter IPs at first,
     then accepts later. The my.telegram.org session cookie stays on the
     user's own server, so creation retries in the background (every
@@ -52,7 +52,7 @@ def _create_with_retries(client, tries=96, delay=1800):
             _job["wizard"] = {
                 "state": "waiting", "attempt": attempt + 1,
                 "error": f"تلگرام هنوز ساخت اپ رو قبول نکرده. سرور خودش "
-                         f"هر ۳۰ دقیقه دوباره تلاش می‌کنه (تلاش {attempt + 1})؛ "
+                         f"هر ۱۰ دقیقه دوباره تلاش می‌کنه (تلاش {attempt + 1})؛ "
                          f"لازم نیست کاری بکنی. این صفحه رو بعداً رفرش کن."}
             if attempt + 1 < tries:
                 for _ in range(delay):
@@ -153,7 +153,7 @@ def _waiting_body():
         "<span class=on>کد ورود</span><span>ربات مدیریت</span></div>"
         "<p><b>در حال ساخت api_id و api_hash</b></p>"
         "<p class=note>ورودت انجام شده و سشن روی همین سرور ذخیره‌ست، "
-        "ولی تلگرام هنوز ساخت اپ رو قبول نکرده. سرور خودش هر ۳۰ دقیقه "
+        "ولی تلگرام هنوز ساخت اپ رو قبول نکرده. سرور خودش هر ۱۰ دقیقه "
         f"دوباره تلاش می‌کنه؛ لازم نیست کد تازه‌ای بگیری.{detail} "
         "هر وقت ساخته شد، همین صفحه قدم ۳ رو نشون می‌ده.</p>"
         '<form method="post" action="/wizard/cancel">'

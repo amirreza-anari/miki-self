@@ -63,12 +63,16 @@ class MyTelegramClient:
         "X-Requested-With": "XMLHttpRequest",
     }
 
-    def _post(self, path, data):
+    def _post(self, path, data, referer=None):
+        headers = {**self.HEADERS,
+                   "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                   "Accept": "*/*"}
+        if referer:
+            headers["Referer"] = referer
         request = urllib.request.Request(
             BASE + path,
             data=urllib.parse.urlencode(data).encode(),
-            headers={**self.HEADERS,
-                     "Content-Type": "application/x-www-form-urlencoded"})
+            headers=headers)
         try:
             with self.opener.open(request, timeout=20) as response:
                 return response.read().decode("utf-8", "replace")
@@ -122,22 +126,39 @@ class MyTelegramClient:
             raise RuntimeError(
                 "صفحه‌ی ساخت اپ پیدا نشد؛ شاید تلگرام موقتاً ساخت اپ رو "
                 "محدود کرده. بعداً دوباره تلاش کن یا دستی از my.telegram.org بساز.")
-        last = ""
-        for attempt in range(1):
-            name = shortname + _secrets.token_hex(3)
-            last = self._post("/apps/create", {
-                "hash": form_hash, "app_title": title,
-                "app_shortname": name,
-                "app_url": "https://github.com/amirreza-anari/miki-self",
-                "app_platform": "desktop",
-                "app_desc": "Miki Self is a personal Telegram automation tool "
-                "that runs on my own server for my own account.",
-            })
-            page = self._get("/apps")
-            api_id, api_hash = parse_app_credentials(page)
-            if api_id:
-                return api_id, api_hash
-            form_hash = parse_create_form_hash(page) or form_hash
+        # Telegram rejects creation with a bare ERROR for many form
+        # combinations (reserved words like "Telegram" in fields, URL
+        # shape, platform). Rotate clean variants across retries so one
+        # rejected combination does not block setup forever.
+        suffix = _secrets.token_hex(3)
+        variants = [
+            {"app_title": "MikiSelf", "app_shortname": "mikiself" + suffix,
+             "app_url": "", "app_platform": "desktop",
+             "app_desc": "Personal automation tool on my own server."},
+            {"app_title": "Miki Self", "app_shortname": "miki" + suffix,
+             "app_url": "https://example.com", "app_platform": "other",
+             "app_desc": "Personal assistant for my own account."},
+            {"app_title": "WorkAssistant" + suffix,
+             "app_shortname": "workassistant" + suffix,
+             "app_url": "", "app_platform": "android",
+             "app_desc": "Personal productivity application."},
+            {"app_title": "MyApp" + suffix,
+             "app_shortname": "myapp" + suffix,
+             "app_url": "https://example.com", "app_platform": "web",
+             "app_desc": "Personal application for daily tasks."},
+        ]
+        import random
+        variant = random.choice(variants)
+        print(f"ساخت اپ: تلاش با {variant['app_title']} / "
+              f"{variant['app_platform']}", flush=True)
+        last = self._post("/apps/create",
+                          {"hash": form_hash, **variant},
+                          referer=BASE + "/apps")
+        print(f"پاسخ ساخت اپ: {last[:120]!r}", flush=True)
+        page = self._get("/apps")
+        api_id, api_hash = parse_app_credentials(page)
+        if api_id:
+            return api_id, api_hash
         cleaned = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", last,
                          flags=re.S | re.I)
         alert = re.search(r'class="[^"]*alert[^"]*"[^>]*>(.*?)</div>',
@@ -148,10 +169,7 @@ class MyTelegramClient:
             detail = ""
         detail = detail[:200]
         raise RuntimeError(
-            "اپ ساخته نشد. تلگرام ساخت اپ رو وقتی آی‌پی سرور با کشور شماره یکی نیست "
-            "(مثلاً شماره ایران و سرور خارج) یا بعد از چند تلاش پی‌درپی، بدون دلیل مشخص رد می‌کنه. "
-            "چند دقیقه بعد دوباره تلاش کن، یا از مرورگر خودت در "
-            "my.telegram.org بساز و دستی وارد کن."
+            "اپ ساخته نشد؛ سرور خودش با ترکیب‌های مختلف فرم دوباره تلاش می‌کنه."
             + (f" پاسخ تلگرام: {detail}" if detail else ""))
 
 
