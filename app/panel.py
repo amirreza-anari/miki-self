@@ -416,7 +416,17 @@ class Handler(BaseHTTPRequestHandler):
             if action == "toggle" and isinstance(settings.get(key), bool):
                 settings[key] = not settings[key]
                 save_settings(settings)
-            elif action == "set" and key in settings:
+            elif action == "secret" and key in (
+                    "anon_bot_token", "group_bot_token"):
+                try:
+                    token = _json.loads(form.get("value", '""'))
+                    if isinstance(token, str) and ":" in token:
+                        secrets[key] = token.strip()
+                        save_secrets(secrets)
+                except Exception:
+                    pass
+            elif action == "set" and key in settings and key not in (
+                    "ai_keys", "profanity_warnings", "pending_cleanup"):
                 try:
                     settings[key] = _json.loads(form.get("value", '""'))
                     save_settings(settings)

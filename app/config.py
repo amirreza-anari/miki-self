@@ -59,7 +59,7 @@ DEFAULT_SETTINGS = {
     "forced_whitelist": [],
     "offline_contacts_only": False, "offline_window": "", "human_button_text": "",
     "ai_knowledge_channel": "", "ai_only_offline": False, "ai_handoff_text": "",
-    "comment_channels": [], "comment_text": "🌹", "comment_delay_min": 0,
+    "comment_channels": [], "commenter_on": False, "comment_text": "🌹", "comment_delay_min": 0,
     "channel_schedule": [], "channel_pin_delay_days": 0, "channel_target": "",
     "auto_delete_hours": 0, "gif_autoplay": True, "clipboard": "",
     "wallets": [], "optin_mentions": [], "watched_channels": [],
