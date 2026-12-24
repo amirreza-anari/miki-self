@@ -267,9 +267,20 @@ async def handle_command(client, event, name, args):
     elif name == "tagadmins":
         admins = await client.get_participants(
             event.chat_id, filter=__import__("telethon").tl.types.ChannelParticipantsAdmins)
-        mentions = " ".join(f"[@{a.username}]" if a.username else a.first_name
-                            for a in admins if not a.bot)
-        await reply(event, f"ادمین‌ها: {mentions}")
+        from telethon.tl.types import MessageEntityMentionName
+        text, entities, offset = "ادمین‌ها: ", [], len("ادمین‌ها: ")
+        for a in admins:
+            if a.bot:
+                continue
+            label = a.first_name or "ادمین"
+            entities.append(MessageEntityMentionName(
+                offset=offset, length=len(label),
+                user_id=a.id))
+            text += label + " "
+            offset += len(label) + 1
+        await client.send_message(event.chat_id, text,
+                                  formatting_entities=entities)
+        await event.delete()
     elif name == "save":
         target = await event.get_reply_message()
         if target:
@@ -1098,6 +1109,24 @@ async def scheduler_loop(client):
         await asyncio.sleep(30)
 
 
+async def auto_delete_loop(client):
+    while True:
+        try:
+            hours = settings.get("auto_delete_hours") or 0
+            if settings["enabled"] and hours:
+                from datetime import timedelta
+                cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+                async for dialog in client.iter_dialogs(limit=50):
+                    async for msg in client.iter_messages(
+                            dialog.entity, from_user="me", limit=100):
+                        if msg.date and msg.date.replace(
+                                tzinfo=timezone.utc) < cutoff:
+                            await msg.delete()
+        except Exception as exc:
+            print(f"[autodelete] {exc}", file=sys.stderr)
+        await asyncio.sleep(3600)
+
+
 async def main():
     env = load_env()
     api_id, api_hash = env.get("TG_API_ID"), env.get("TG_API_HASH")
@@ -1276,9 +1305,21 @@ async def main():
                 url = (f"https://generativelanguage.googleapis.com/v1beta/"
                        f"models/{model}:generateContent"
                        f"?key={settings['ai_keys'][0]}")
+                knowledge = ""
+                if settings.get("ai_knowledge_channel"):
+                    try:
+                        posts = []
+                        async for post in client.iter_messages(
+                                settings["ai_knowledge_channel"], limit=20):
+                            if post.raw_text:
+                                posts.append(post.raw_text)
+                        knowledge = "\n".join(posts)[:6000]
+                    except Exception:
+                        pass
                 body = json.dumps({"contents": [{"parts": [{"text":
                     "به‌عنوان پشتیبانی فروشگاه، کوتاه و مؤدبانه به فارسی "
-                    f"جواب بده: {text}"}]}]}).encode()
+                    f"جواب بده. اطلاعات فروشگاه:\n{knowledge}\n"
+                    f"سؤال مشتری: {text}"}]}]}).encode()
                 req = urllib.request.Request(
                     url, data=body,
                     headers={"Content-Type": "application/json"})
@@ -1339,6 +1380,7 @@ async def main():
     print(f"سلف روشنه برای {me.first_name} (@{me.username}). منو: {settings['prefix']}منو")
     asyncio.create_task(presence_loop(client))
     asyncio.create_task(scheduler_loop(client))
+    asyncio.create_task(auto_delete_loop(client))
     await client.run_until_disconnected()
     return 0
 
