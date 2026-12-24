@@ -186,33 +186,7 @@ SETUP_FORM = """
 <button type="submit">ذخیره و اتصال ربات</button></form>"""
 
 
-MINIAPP = """
-<p><b>پنل مدیریت Miki Self</b></p>
-<div id=list>در حال بارگذاری…</div>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script>
-const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
-const LABELS = {enabled:'سلف',always_online:'همیشه آنلاین',
-clock_in_name:'ساعت نام',clock_in_bio:'ساعت بیو',auto_seen:'سین خودکار',
-auto_seen_pv:'سین پی‌وی',auto_seen_group:'سین گروه',auto_seen_channel:'سین کانال',
-offline_reply_enabled:'پاسخ آفلاین',manual_reply_enabled:'جواب دستی',
-tag_reply_enabled:'پاسخ به تگ',save_deleted:'ذخیره پاک‌شده‌ها',
-save_edited:'ذخیره ویرایش‌شده‌ها',save_timed:'ذخیره زمان‌دارها',
-anti_profanity:'ضد فحش',bold_mode:'بولد خودکار',quote_mode:'نقل‌قول خودکار'};
-async function toggle(key){
-  const r = await fetch('/api/toggle',{method:'POST',
-    headers:{'Content-Type':'application/x-www-form-urlencoded'},
-    body:new URLSearchParams({initData:tg.initData,key})});
-  render(await r.json());
-}
-function render(state){
-  document.getElementById('list').innerHTML =
-    Object.keys(LABELS).map(k =>
-      `<button onclick="toggle('${k}')">${state[k]?'✅':'⬜'} ${LABELS[k]}</button>`
-    ).join('');
-}
-toggle('');
-</script>"""
+from .miniapp import MINIAPP
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -424,6 +398,33 @@ class Handler(BaseHTTPRequestHandler):
             _job.pop("wizard", None)
             self._send("<p>تلاش خودکار لغو شد و سشن ذخیره‌شده پاک شد.</p>"
                        '<p><a href="/">بازگشت به پنل</a></p>')
+            return
+        if self.path == "/api/settings":
+            import json as _json
+            secrets = load_secrets() or {}
+            user = verify_init_data(form.get("initData", ""),
+                                    secrets.get("bot_token", ""))
+            if not user or user.get("id") != secrets.get("owner_id"):
+                self._send("<p>دسترسی نداری.</p>", status=403)
+                return
+            from .config import save_settings
+            settings = load_settings()
+            action, key = form.get("action", "get"), form.get("key", "")
+            if action == "toggle" and isinstance(settings.get(key), bool):
+                settings[key] = not settings[key]
+                save_settings(settings)
+            elif action == "set" and key in settings:
+                try:
+                    settings[key] = _json.loads(form.get("value", '""'))
+                    save_settings(settings)
+                except Exception:
+                    pass
+            safe = {k: v for k, v in settings.items()
+                    if k not in ("ai_keys", "clipboard")}
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(_json.dumps(safe, ensure_ascii=False).encode())
             return
         if self.path == "/api/toggle":
             import json as _json
