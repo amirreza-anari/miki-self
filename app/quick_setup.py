@@ -15,6 +15,19 @@ import urllib.request
 BASE = "https://my.telegram.org"
 
 
+def redact_for_log(text):
+    """Strip secrets and personal data before anything reaches a log.
+
+    The my.telegram.org pages echo the account phone number and, on some
+    dashboard markups, the api_hash itself. Debug logging of a raw page
+    would copy both into the host's console logs, so every page or error
+    body passes through here first.
+    """
+    text = re.sub(r"\b[0-9a-fA-F]{32,}\b", "[redacted]", str(text))
+    text = re.sub(r"\+?\d[\d\s\-()]{7,}\d", "[redacted]", text)
+    return text
+
+
 def parse_app_credentials(html_text):
     """Extract (api_id, api_hash) from the /apps page, or (None, None)."""
     id_match = re.search(r'for="app_id"[^>]*>.*?<strong>\s*(\d+)\s*</strong>',
@@ -100,7 +113,7 @@ class MyTelegramClient:
             with self.opener.open(request, timeout=20) as response:
                 return response.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
-            body = exc.read().decode("utf-8", "replace")[:300]
+            body = redact_for_log(exc.read().decode("utf-8", "replace"))[:300]
             raise RuntimeError(
                 f"my.telegram.org پاسخ {exc.code} داد: {body}") from exc
 
@@ -119,9 +132,10 @@ class MyTelegramClient:
         except json.JSONDecodeError:
             raise RuntimeError(
                 "پاسخ my.telegram.org قابل خواندن نبود: "
-                + raw[:300]) from None
+                + redact_for_log(raw)[:300]) from None
         if "random_hash" not in result:
-            raise RuntimeError(f"ارسال کد ناموفق بود: {result}")
+            raise RuntimeError("ارسال کد ناموفق بود: "
+                               + redact_for_log(result))
         return result["random_hash"]
 
     def save_cookies(self):
@@ -181,9 +195,10 @@ class MyTelegramClient:
                           flags=re.S | re.I)
         text0 = re.sub(r"\s+", " ",
                        re.sub(r"<[^>]+>", " ", cleaned0)).strip()
-        print(f"پاسخ ساخت اپ: {text0[:1500]}", flush=True)
+        print(f"پاسخ ساخت اپ: {redact_for_log(text0)[:1500]}", flush=True)
+        # Shapes only, never values: a form value can be a credential.
         shapes = [("hex32" if re.fullmatch(r"[0-9a-fA-F]{32}", v)
-                   else "num" if v.isdigit() else v[:24])
+                   else "num" if v.isdigit() else f"text{len(v)}")
                   for v in re.findall(r'value="([^"]+)"', last)]
         print(f"مقادیر فرم: {shapes[:20]}", flush=True)
         page = self._get("/apps")
@@ -198,7 +213,7 @@ class MyTelegramClient:
         detail = re.sub(r"\s+", " ", detail).strip()
         if detail.startswith("App configuration"):
             detail = ""
-        detail = detail[:200]
+        detail = redact_for_log(detail)[:200]
         raise RuntimeError(
             "اپ ساخته نشد؛ سرور خودش با ترکیب‌های مختلف فرم دوباره تلاش می‌کنه."
             + (f" پاسخ تلگرام: {detail}" if detail else ""))

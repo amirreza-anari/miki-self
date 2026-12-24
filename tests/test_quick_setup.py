@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.quick_setup import (  # noqa: E402
-    parse_app_credentials, parse_create_form_hash)
+    parse_app_credentials, parse_create_form_hash, redact_for_log)
 
 APPS_PAGE = """
 <label for="app_id">App api_id:</label>
@@ -29,6 +29,14 @@ class TestParsing(unittest.TestCase):
 
     def test_form_hash(self):
         self.assertEqual(parse_create_form_hash(CREATE_PAGE), "abc123hash")
+
+    def test_redact_for_log(self):
+        page = ("App configuration +98 912 345 6789 api_hash "
+                "0123456789abcdef0123456789abcdef created")
+        redacted = redact_for_log(page)
+        self.assertNotIn("912", redacted)
+        self.assertNotIn("0123456789abcdef", redacted)
+        self.assertIn("App configuration", redacted)
 
 
 if __name__ == "__main__":
