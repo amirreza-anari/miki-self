@@ -405,6 +405,9 @@ class Handler(BaseHTTPRequestHandler):
             user = verify_init_data(form.get("initData", ""),
                                     secrets.get("bot_token", ""))
             if not user or user.get("id") != secrets.get("owner_id"):
+                print("miniapp auth failed: initData len",
+                      len(form.get("initData", "")),
+                      "user", bool(user), flush=True)
                 self._send("<p>دسترسی نداری.</p>", status=403)
                 return
             from .config import save_settings

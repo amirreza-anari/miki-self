@@ -74,6 +74,9 @@ async def run_manager():
                 KeyboardInlineButton(
                     "📱 پنل مدیریت",
                     InlineButtonTypeWebView(f"{panel_url}/app"))])])
+            from telethon.tl.types import ReplyKeyboardHide
+            await event.respond("کیبورد قدیمی حذف شد.",
+                                buttons=ReplyKeyboardHide())
             await event.respond("🤖 پنل مدیریت سلف", buttons=markup)
         await event.respond("🤖 پنل مدیریت سلف",
                             buttons=menu_buttons(load_settings()))
