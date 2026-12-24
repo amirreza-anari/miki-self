@@ -56,9 +56,10 @@ async def run_manager():
     if panel_url:
         try:
             from telethon.tl.functions.bots import SetBotMenuButtonRequest
-            from telethon.tl.types import BotMenuButton, InputUserSelf
+            from telethon.tl.types import BotMenuButton
+            owner_peer = await bot.get_input_entity(owner_id)
             await bot(SetBotMenuButtonRequest(
-                user_id=InputUserSelf(),
+                user_id=owner_peer,
                 button=BotMenuButton(text="Open",
                                      url=f"{panel_url}/app")))
             print("دکمه Open مینی‌اپ تنظیم شد.")
