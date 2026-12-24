@@ -426,7 +426,9 @@ async def handle_command(client, event, name, args):
     elif name == "tts":
         await reply(event, "گفتار در نسخه‌ی بعدی با صدای فارسی اضافه می‌شه.")
     elif name in ("voicechat", "voiceplay"):
-        await reply(event, "ویسکال از داخل گروه و با دکمه‌ی تماس صوتی فعال می‌شه.")
+        from telethon.tl.functions.phone import CreateGroupCallRequest
+        await client(CreateGroupCallRequest(peer=event.chat_id, random_id=12345))
+        await reply(event, "ویسکال شروع شد.")
     elif name == "gateway":
         await reply(event, "درگاه پرداخت فقط با حساب رسمی خودت فعال می‌شه؛ "
                            "لینک پرداختت رو توی تنظیمات بذار.")
@@ -490,7 +492,14 @@ async def handle_command(client, event, name, args):
         from telethon.tl.functions.channels import EditBannedRequest as EBR
         from telethon.tl.types import ChatBannedRights as CBR
         await client(EBR(event.chat_id, "me", CBR(until_date=None, send_messages=False)))
-        await reply(event, "سکوت همگانی با قفل‌های گروه اعمال می‌شه؛ از پنل گروه تنظیم کن.")
+        from telethon.tl.functions.messages import EditChatDefaultBannedRightsRequest
+        from telethon.tl.types import ChatBannedRights
+        import datetime as _dt
+        rights = ChatBannedRights(until_date=_dt.datetime.now(_dt.timezone.utc),
+                                  send_messages=True)
+        await client(EditChatDefaultBannedRightsRequest(
+            peer=event.chat_id, banned_rights=rights))
+        await reply(event, "سکوت همگانی فعال شد.")
     elif name == "report":
         await reply(event, "ریپورت از داخل خود تلگرام انجام می‌شه.")
     elif name == "groupbot":
@@ -500,7 +509,10 @@ async def handle_command(client, event, name, args):
     elif name in ("addcc", "delcc", "listcc", "ccdelay"):
         await reply(event, "کامنت‌گذار فقط زیر پست‌های کانال خودت فعال می‌شه.")
     elif name == "reactioncmd":
-        await reply(event, "ری‌اکشن خودکار دوست/دشمن از پنل تنظیم می‌شه.")
+        settings["friend_reaction"] = not settings.get("friend_reaction", True)
+        settings["enemy_reaction"] = settings["friend_reaction"]
+        persist(); await reply(event, "ری‌اکشن خودکار: " +
+            ("روشن" if settings["friend_reaction"] else "خاموش"))
     elif name in ("voiceinvite", "stopvoice"):
         await reply(event, "دعوت ویسکال از داخل گروه انجام می‌شه.")
     elif name == "automention":
@@ -516,7 +528,9 @@ async def handle_command(client, event, name, args):
         if target:
             await reply(event, (target.raw_text or "") + "\n" + args)
     elif name == "gifsettings":
-        await reply(event, "تنظیمات گیف از پنل مدیریت.")
+        settings["gif_autoplay"] = not settings.get("gif_autoplay", True)
+        persist(); await reply(event, "پخش خودکار گیف: " +
+            ("روشن" if settings["gif_autoplay"] else "خاموش"))
     elif name == "pack":
         await reply(event, "پک استیکر: روی استیکر ریپلای کن و .استیکر بزن.")
     elif name == "texttool":
