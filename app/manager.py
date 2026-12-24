@@ -52,6 +52,19 @@ async def run_manager():
                          secrets["api_hash"])
     await bot.start(bot_token=secrets["bot_token"])
 
+    panel_url = os.environ.get("PANEL_URL", "").rstrip("/")
+    if panel_url:
+        try:
+            from telethon.tl.functions.bots import SetBotMenuButtonRequest
+            from telethon.tl.types import BotMenuButton, InputUserSelf
+            await bot(SetBotMenuButtonRequest(
+                user_id=InputUserSelf(),
+                button=BotMenuButton(text="Open",
+                                     url=f"{panel_url}/app")))
+            print("دکمه Open مینی‌اپ تنظیم شد.")
+        except Exception as exc:
+            print("تنظیم دکمه Open ناموفق:", exc)
+
     def is_owner(event):
         return event.sender_id == owner_id
 
