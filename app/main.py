@@ -275,6 +275,8 @@ async def handle_command(client, event, name, args):
         if target:
             await client.forward_messages("me", target)
             await reply(event, "ذخیره شد توی پیام‌های ذخیره‌شده.")
+    elif name == "dl" and args.startswith("http"):
+        await download_link(client, event, args.strip())
     elif name == "dl":
         target = await event.get_reply_message()
         if target and target.media:
@@ -368,8 +370,6 @@ async def handle_command(client, event, name, args):
     elif name in ("sticker", "tophoto", "photopdf", "filter", "watermark",
                   "round", "square", "convert"):
         await media_convert(client, event, name, args)
-    elif name == "dl" and args.startswith("http"):
-        await download_link(client, event, args.strip())
     elif name == "music" and args:
         await download_link(client, event, f"ytsearch1:{args}", audio=True)
     elif name == "github":
@@ -380,7 +380,22 @@ async def handle_command(client, event, name, args):
         import random
         await reply(event, random.choice(["✊ سنگ", "✋ کاغذ", "✌️ قیچی"]))
     elif name == "dooz":
-        await reply(event, "⭕❌ دوز: یک خانه از ۱ تا ۹ انتخاب کن و بفرست.")
+        import random
+        board = settings.get("dooz_board") or [None] * 9
+        if args.strip().isdigit() and 1 <= int(args.strip()) <= 9:
+            i = int(args.strip()) - 1
+            if not board[i]:
+                board[i] = "X"
+                free = [j for j, c in enumerate(board) if not c]
+                if free and not features.dooz_winner(board):
+                    board[random.choice(free)] = "O"
+        else:
+            board = [None] * 9
+        settings["dooz_board"] = board
+        persist()
+        winner = features.dooz_winner(board)
+        suffix = ("\nبرنده: " + winner) if winner else "\nخانه‌ی بعدی: .dooz <۱-۹>"
+        await reply(event, features.dooz_board_text(board) + suffix)
     elif name == "kalame":
         import random
         word = random.choice(["کتاب", "مدرسه", "تلگرام", "دوستی", "سفر"])
@@ -416,7 +431,7 @@ async def handle_command(client, event, name, args):
         await reply(event, f"قافیه‌های «{args}»: " + "، ".join(
             args + x for x in ("ی", "ها", "م", "ت")))
     elif name == "occasions":
-        await reply(event, "مناسبت‌های نزدیک رو از تقویم چک کن: .تقویم")
+        await reply(event, "📅 مناسبت‌ها:\n" + "\n".join(features.OCCASIONS))
     elif name == "news":
         await web_tool(client, event, "wiki", "اخبار ایران")
     elif name == "number":
@@ -553,18 +568,57 @@ async def handle_command(client, event, name, args):
         await client.send_file(event.chat_id, buf)
         await event.delete()
     elif name == "qrscan":
-        await reply(event, "اسکن QR: عکس کد رو بفرست و روی اون ریپلای کن.")
+        target = await event.get_reply_message()
+        if target and target.photo:
+            try:
+                import cv2
+                path = await client.download_media(target)
+                data, _, _ = cv2.QRCodeDetector().detectAndDecode(
+                    cv2.imread(path))
+                await reply(event, data or "کدی پیدا نشد.")
+            except ImportError:
+                await reply(event, "موتور اسکن QR نصب نیست.")
+        else:
+            await reply(event, "روی عکس QR ریپلای کن.")
     elif name == "songof":
         target = await event.get_reply_message()
         if target and target.audio:
             await client.forward_messages("me", target)
             await reply(event, "آهنگ ذخیره شد.")
     elif name == "cover":
-        await reply(event, "روی آهنگ ریپلای کن تا کاورش ذخیره بشه.")
+        target = await event.get_reply_message()
+        if target and target.audio:
+            path = await client.download_media(target, thumb=-1)
+            if path:
+                await client.send_file(event.chat_id, path)
+                await event.delete()
+            else:
+                await reply(event, "کاوری نداره.")
+        else:
+            await reply(event, "روی آهنگ ریپلای کن.")
     elif name == "screen":
-        await reply(event, "اسکرین‌شات از داخل تلگرام گرفته می‌شه.")
+        from PIL import Image, ImageDraw
+        target = await event.get_reply_message()
+        text = (target.raw_text if target else args) or "Miki Self"
+        im = Image.new("RGB", (800, 450), (17, 22, 29))
+        ImageDraw.Draw(im).text((30, 200), text[:80], fill=(232, 237, 242))
+        import io
+        buf = io.BytesIO(); im.save(buf, "PNG"); buf.seek(0)
+        buf.name = "screen.png"
+        await client.send_file(event.chat_id, buf)
+        await event.delete()
     elif name == "quality":
-        await reply(event, "کیفیت رسانه از تنظیمات تلگرام تنظیم می‌شه.")
+        target = await event.get_reply_message()
+        if target and target.photo:
+            from PIL import Image
+            path = await client.download_media(target)
+            im = Image.open(path).convert("RGB")
+            im.thumbnail((800, 800))
+            out = path + ".q.jpg"; im.save(out, quality=60)
+            await client.send_file(event.chat_id, out)
+            await event.delete()
+        else:
+            await reply(event, "روی عکس ریپلای کن.")
     elif name == "channelcmd":
         await reply(event, "فوتر کانال: .فوتر <متن>")
     elif name == "reports":
@@ -574,9 +628,224 @@ async def handle_command(client, event, name, args):
             megagroup=True, forum=True))
         await reply(event, "گروه گزارش‌ها ساخته شد.")
     elif name == "cleanupaccount":
-        await reply(event, "پاکسازی اکانت: .پاکسازی در هر چت پیام‌های خودت رو پاک می‌کنه.")
+        what = args.strip()
+        mapping = {"کانال": "leave_channels", "گروه": "leave_groups",
+                   "ربات": "clean_bots"}
+        if what in mapping:
+            settings["pending_cleanup"] = mapping[what]
+            persist()
+            await reply(event, "⚠️ این کار برگشت‌ناپذیره. برای انجام: .تایید")
+        else:
+            await reply(event, "پاکسازی اکانت: .پاکسازی اکانت کانال|گروه|ربات "
+                               "بعد .تایید")
     elif name == "clip":
         await reply(event, settings.get("clipboard") or "کلیپ‌بورد خالیه.")
+    elif name.startswith("anim_"):
+        kind = name[5:]
+        frames = features.animation_frames(args or "Miki Self", kind)
+        for frame in frames[:12]:
+            await event.edit(frame)
+            await asyncio.sleep(0.35)
+    elif name in ("tovoice", "tosong", "voicechange"):
+        target = await event.get_reply_message()
+        if not target or not target.media:
+            await reply(event, "روی یک فایل صوتی ریپلای کن.")
+        else:
+            import subprocess
+            path = await client.download_media(target)
+            out = path + (".ogg" if name == "tovoice" else ".mp3")
+            af = "asetrate=44100*1.25,aresample=44100" if name == "voicechange" else "anull"
+            await asyncio.to_thread(subprocess.run,
+                ["ffmpeg", "-y", "-i", path, "-af", af, out],
+                capture_output=True)
+            await client.send_file(event.chat_id, out,
+                                   voice_note=(name == "tovoice"))
+            await event.delete()
+    elif name == "ocr":
+        await reply(event, "OCR به موتور خارجی نیاز داره و هنوز فعال نیست؛ "
+                           "متن عکس رو با .ai و کلید خودت بخون.")
+    elif name in ("pdfphoto", "togif", "textgif"):
+        if name == "textgif":
+            from PIL import Image, ImageDraw
+            frames = []
+            for i in range(6):
+                im = Image.new("RGB", (480, 270), (17, 22, 29))
+                ImageDraw.Draw(im).text((20, 120), (args or "Miki Self")[:i+1],
+                                        fill=(45, 212, 191))
+                frames.append(im)
+            import io
+            buf = io.BytesIO()
+            frames[0].save(buf, "GIF", save_all=True,
+                           append_images=frames[1:], duration=250, loop=0)
+            buf.seek(0); buf.name = "miki.gif"
+            await client.send_file(event.chat_id, buf)
+            await event.delete()
+        else:
+            await media_convert(client, event,
+                                "tophoto" if name == "pdfphoto" else "convert", args)
+    elif name in ("addchannel", "delchannel", "listchannels", "randomchannel"):
+        chans = settings.setdefault("profile_channels", [])
+        if name == "addchannel" and args:
+            chans.append(args.strip())
+        elif name == "delchannel" and args.strip() in chans:
+            chans.remove(args.strip())
+        elif name == "randomchannel":
+            settings["random_profile_channel"] = not settings.get(
+                "random_profile_channel")
+        persist()
+        await reply(event, "کانال‌های پروفایل: " + (", ".join(chans) or "—"))
+    elif name == "whitelist":
+        target = await event.get_reply_message()
+        uid = target.sender_id if target else None
+        if uid and uid not in settings["lock_whitelist"]:
+            settings["lock_whitelist"].append(uid)
+            settings["profanity_whitelist"].append(uid)
+            persist()
+        await reply(event, "به وایت‌لیست اضافه شد." if uid else
+                    "روی پیام شخص ریپلای کن.")
+    elif name in ("lockphoto", "lockpin", "locktitle"):
+        from telethon.tl.functions.messages import EditChatDefaultBannedRightsRequest
+        from telethon.tl.types import ChatBannedRights
+        import datetime as _dt
+        kw = {"lockphoto": "change_info", "lockpin": "pin_messages",
+              "locktitle": "change_info"}[name]
+        rights = ChatBannedRights(
+            until_date=_dt.datetime.now(_dt.timezone.utc), **{kw: True})
+        await client(EditChatDefaultBannedRightsRequest(
+            peer=event.chat_id, banned_rights=rights))
+        await reply(event, "قفل اعمال شد.")
+    elif name == "unmuteall":
+        from telethon.tl.functions.messages import EditChatDefaultBannedRightsRequest
+        from telethon.tl.types import ChatBannedRights
+        import datetime as _dt
+        await client(EditChatDefaultBannedRightsRequest(
+            peer=event.chat_id,
+            banned_rights=ChatBannedRights(
+                until_date=_dt.datetime.now(_dt.timezone.utc))))
+        await reply(event, "سکوت همگانی برداشته شد.")
+    elif name == "tagoptin":
+        ids = settings.get("optin_mentions", [])
+        await reply(event, "لیست منشن داوطلبانه: " +
+                    (", ".join(map(str, ids)) or "خالیه؛ از پنل اضافه کن."))
+    elif name == "delsent":
+        hours = int(args) if args.strip().isdigit() else 24
+        from datetime import timedelta
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+        n = 0
+        async for msg in client.iter_messages(event.chat_id, from_user="me",
+                                              limit=500):
+            if msg.date and msg.date.replace(tzinfo=timezone.utc) < cutoff:
+                await msg.delete(); n += 1
+        await client.send_message(event.chat_id,
+                                  f"🧹 {n} پیام ارسالی قدیمی پاک شد.")
+    elif name == "confirm":
+        pending = settings.pop("pending_cleanup", None)
+        persist()
+        if pending == "leave_channels":
+            n = 0
+            async for d in client.iter_dialogs():
+                if d.is_channel and not d.is_group:
+                    await client.delete_dialog(d.entity); n += 1
+            await reply(event, f"از {n} کانال خارج شدی.")
+        elif pending == "leave_groups":
+            n = 0
+            async for d in client.iter_dialogs():
+                if d.is_group:
+                    await client.delete_dialog(d.entity); n += 1
+            await reply(event, f"از {n} گروه خارج شدی.")
+        elif pending == "clean_bots":
+            n = 0
+            async for d in client.iter_dialogs():
+                if getattr(d.entity, "bot", False):
+                    await client.delete_dialog(d.entity); n += 1
+            await reply(event, f"{n} ربات پاک شد.")
+        else:
+            await reply(event, "چیزی برای تأیید نیست.")
+    elif name in ("love", "shans", "fun", "movie"):
+        import random
+        if name == "love":
+            await reply(event, f"❤️ درصد عشق: {random.randint(1,100)}٪")
+        elif name == "shans":
+            await reply(event, f"🍀 شانس امروزت: {random.randint(1,100)}٪")
+        elif name == "movie":
+            await reply(event, "🎬 پیشنهاد فیلم: " + random.choice(
+                ["Interstellar", "The Shawshank Redemption", "Inception",
+                 "جدایی نادر از سیمین", "فروشنده"]))
+        else:
+            await reply(event, random.choice(
+                ["🎉", "😄 امروز روز توئه!", "🔥 ادامه بده!"]))
+    elif name.startswith("tr_"):
+        await web_tool(client, event, "translate", args, target=name[3:])
+    elif name == "gitdl":
+        url = args.strip()
+        if "github.com" in url:
+            await download_link(client, event, url)
+        else:
+            await reply(event, "استفاده: .گیت دانلود <لینک گیت‌هاب>")
+    elif name in ("wallets", "addwallet", "delwallet"):
+        wallets = settings.setdefault("wallets", [])
+        if name == "addwallet" and args.strip():
+            wallets.append(args.strip())
+        elif name == "delwallet" and args.strip() in wallets:
+            wallets.remove(args.strip())
+        persist()
+        await reply(event, "ولت‌ها:\n" + ("\n".join(wallets) or "—"))
+    elif name == "lasterror":
+        await reply(event, settings.get("last_error") or "خطایی ثبت نشده.")
+    elif name == "channelschedule":
+        parts = args.split(" ", 2)
+        if len(parts) == 3 and parts[0].isdigit():
+            from datetime import timedelta
+            when = datetime.now(timezone.utc) + timedelta(minutes=int(parts[0]))
+            settings["scheduled_tasks"].append({
+                "id": int(when.timestamp()), "text": parts[2],
+                "chat": parts[1], "at_iso": when.isoformat(),
+                "every_min": None})
+            persist()
+            await reply(event, "پست کانال زمان‌بندی شد.")
+        else:
+            await reply(event, "استفاده: .زمانبندی کانال <دقیقه> <کانال> <متن>")
+    elif name == "storypost":
+        target = await event.get_reply_message()
+        if target and target.media:
+            from telethon.tl.functions.stories import SendStoryRequest
+            from telethon.tl.types import InputPrivacyValueAllowAll
+            media = await client.upload_file(
+                await client.download_media(target))
+            await client(SendStoryRequest(
+                peer="me", media=media,
+                privacy_rules=[InputPrivacyValueAllowAll()]))
+            await reply(event, "استوری ثبت شد.")
+        else:
+            await reply(event, "روی عکس/ویدیو ریپلای کن.")
+    elif name in ("presetsave", "preset"):
+        presets = settings.setdefault("profile_presets", {})
+        if name == "presetsave" and args.strip():
+            presets[args.strip()] = {
+                "first": settings.get("base_first_name"),
+                "last": settings.get("base_last_name"),
+                "bio": settings.get("base_bio")}
+            persist()
+            await reply(event, f"پروفایل «{args.strip()}» ذخیره شد.")
+        elif args.strip() in presets:
+            p = presets[args.strip()]
+            await client(UpdateProfileRequest(
+                first_name=p["first"] or "", last_name=p["last"] or "",
+                about=p["bio"] or ""))
+            await reply(event, "پروفایل اعمال شد.")
+        else:
+            await reply(event, "پروفایل‌ها: " + (", ".join(presets) or "—"))
+    elif name == "aliasadd":
+        if "=" in args:
+            new, _, old = args.partition("=")
+            settings.setdefault("aliases", {})[new.strip()] = \
+                core.ALIASES.get(old.strip(), old.strip())
+            persist()
+            await reply(event, "نام مستعار ثبت شد.")
+        else:
+            await reply(event, "استفاده: .نام مستعار <جدید> = <دستور>")
+    elif name == "torob":
+        await reply(event, "سرچ ترب به سرویس خارجی نیاز داره و فعال نیست.")
     elif name == "prefix":
         new = args.strip()[:2]
         if new:
@@ -609,7 +878,7 @@ async def ai_answer(client, event, prompt):
         await reply(event, f"هوش مصنوعی جواب نداد: {exc}")
 
 
-async def web_tool(client, event, name, args):
+async def web_tool(client, event, name, args, target="fa"):
     import asyncio as _a, json, urllib.parse, urllib.request
     def fetch(url):
         req = urllib.request.Request(url, headers={"User-Agent": "MikiSelf"})
@@ -630,7 +899,7 @@ async def web_tool(client, event, name, args):
             q = urllib.parse.quote(args)
             data = json.loads(await _a.to_thread(fetch,
                 f"https://translate.googleapis.com/translate_a/single"
-                f"?client=gtx&sl=auto&tl=fa&dt=t&q={q}"))
+                f"?client=gtx&sl=auto&tl={target}&dt=t&q={q}"))
             await reply(event, "".join(x[0] for x in data[0] if x[0]))
         elif name == "price":
             data = json.loads(await _a.to_thread(fetch,
@@ -795,8 +1064,12 @@ async def presence_loop(client):
                 bio = settings["base_bio"]
                 if settings["clock_in_name"]:
                     first, last = core.name_with_clock(first, last)
+                    last = features.font_digits(
+                        last, settings.get("font_digits", "normal"))
                 if settings["clock_in_bio"]:
-                    bio = core.bio_with_clock(bio)
+                    bio = features.font_digits(
+                        core.bio_with_clock(bio),
+                        settings.get("font_digits", "normal"))
                 await client(UpdateProfileRequest(
                     first_name=first, last_name=last or "", about=bio or ""))
         except Exception as exc:  # keep the loop alive, log locally only
@@ -859,6 +1132,13 @@ async def main():
                 and settings["channel_footer"] not in text):
             await event.edit(text + "\n\n" + settings["channel_footer"])
             return
+        if text and settings.get("spell_fix"):
+            fixed = features.spell_fix(
+                text, settings.get("spell_intensity", "low"),
+                settings.get("spell_allowed"))
+            if fixed != text:
+                await event.edit(fixed)
+                return
         if text and (settings.get("bold_mode") or settings.get("quote_mode")):
             new = f"**{text}**" if settings.get("bold_mode") else text
             if settings.get("quote_mode"):
@@ -890,10 +1170,34 @@ async def main():
                 or (event.is_private and settings.get("auto_seen_pv"))
                 or (event.is_group and settings.get("auto_seen_group"))
                 or (event.is_channel and settings.get("auto_seen_channel")))
+        if settings.get("seen_selective_only"):
+            seen = event.chat_id in settings.get("seen_selective", [])
         if seen:
             await client.send_read_acknowledge(event.chat_id, event.message)
         if event.is_channel:
+            if (settings.get("comment_channels")
+                    and str(event.chat_id) in settings["comment_channels"]):
+                try:
+                    await client.send_message(
+                        event.chat_id, settings.get("comment_text") or "🌹",
+                        comment_to=event.message.id)
+                except Exception:
+                    pass
             return
+        if event.is_private and event.chat_id in settings.get("mute_list", []):
+            return
+        if event.is_private and settings.get("forced_channels") and \
+                event.sender_id not in settings.get("forced_whitelist", []):
+            joined = True
+            for chan in settings["forced_channels"]:
+                try:
+                    await client.get_permissions(chan, event.sender_id)
+                except Exception:
+                    joined = False
+            if not joined:
+                await event.reply(settings.get("forced_text") or
+                                  "برای پیام دادن اول عضو کانال شو.")
+                return
         sender = event.sender_id
         text = event.raw_text or ""
         # timed media save
@@ -926,8 +1230,12 @@ async def main():
                     await client(BlockRequest(sender))
                     await event.respond("به‌خاطر فحش مکرر بلاک شدی.")
                 else:
-                    await event.respond(
-                        f"اخطار {warns[str(sender)]} از ۳: فحش ممنوعه.")
+                    warn = (settings.get("profanity_warning_text") or
+                            "اخطار {n} از ۳: فحش ممنوعه.").replace(
+                            "{n}", str(warns[str(sender)]))
+                    if settings.get("profanity_show_text"):
+                        warn += f"\nمتن حذف‌شده: {text}"
+                    await event.respond(warn)
                 return
         # friend / enemy / buddy
         for key, react_key, reply_key, emoji in (
@@ -951,6 +1259,8 @@ async def main():
         if settings.get("manual_reply_enabled"):
             answer = settings.get("manual_replies", {}).get(text.strip())
             if answer:
+                if settings.get("human_button_text"):
+                    answer += "\n" + settings["human_button_text"]
                 await event.reply(answer)
                 return
         # tag / reply-to-me reply
@@ -980,7 +1290,11 @@ async def main():
             except Exception:
                 pass
         if event.is_private and core.should_offline_reply(
-                settings, last_offline_reply.get(event.chat_id)):
+                settings, last_offline_reply.get(event.chat_id)) and \
+                features.in_time_window(settings.get("offline_window"),
+                                        core.tehran_now().hour) and \
+                not (settings.get("offline_contacts_only")
+                     and not getattr(await event.get_sender(), "contact", False)):
             await event.reply(settings["offline_reply_text"])
             last_offline_reply[event.chat_id] = datetime.now(timezone.utc)
 
@@ -1004,6 +1318,17 @@ async def main():
                 "me", f"✏️ پیام ویرایش‌شده:\nقبل: {old.raw_text}\n"
                       f"بعد: {event.raw_text}")
         msg_cache[event.message.id] = event.message
+
+    @client.on(events.Raw)
+    async def story_update(update):
+        if not settings.get("save_stories"):
+            return
+        name = type(update).__name__
+        if "Story" in name:
+            try:
+                await client.send_message("me", "📖 استوری جدید ثبت شد.")
+            except Exception:
+                pass
 
     await client.connect()
     if not await client.is_user_authorized():

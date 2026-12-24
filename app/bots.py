@@ -52,8 +52,12 @@ async def run_group_bot():
     async def welcome(event):
         if event.user_joined or event.user_added:
             user = await event.get_user()
-            await event.respond(
-                f"خوش اومدی {user.first_name}! قوانین گروه رو رعایت کن.")
+            settings = load_settings()
+            text = (settings.get("group_welcome") or
+                    "خوش اومدی {name}!").replace("{name}", user.first_name)
+            if settings.get("group_captcha"):
+                text += "\nبرای اثبات انسان بودن، کلمه «سلام» رو بفرست."
+            await event.respond(text)
 
     @bot.on(events.NewMessage(incoming=True))
     async def guard(event):
@@ -62,6 +66,9 @@ async def run_group_bot():
         from . import features
         text = event.raw_text or ""
         settings = load_settings()
+        if any(w and w in text for w in settings.get("group_filters", [])):
+            await event.delete()
+            return
         if features.contains_profanity(
                 text, settings.get("profanity_words") or None):
             await event.delete()
@@ -72,7 +79,8 @@ async def run_group_bot():
             else:
                 await event.respond(
                     f"اخطار {warnings[key]} از ۳: فحش ممنوعه.")
-        elif "t.me/" in text or "http" in text:
+        elif settings.get("group_antispam", True) and \
+                ("t.me/" in text or "http" in text):
             await event.delete()
             await event.respond("ارسال لینک توی این گروه ممنوعه.")
 

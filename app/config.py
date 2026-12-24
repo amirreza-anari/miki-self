@@ -47,6 +47,26 @@ DEFAULT_SETTINGS = {
     "ai_keys": [],
     "device_model": "OPPO Reno12", "system_version": "Android 14",
     "app_version": "11.2.3",
+    # deep module settings
+    "spell_fix": False, "spell_intensity": "low", "spell_allowed": [],
+    "clock_position": "last", "font_name": "normal", "font_clock": "normal",
+    "font_bio": "normal", "font_digits": "normal",
+    "profile_presets": {}, "profile_channels": [], "random_profile_channel": False,
+    "seen_selective": [], "seen_selective_only": False,
+    "profanity_warning_text": "اخطار {n} از ۳: فحش ممنوعه.",
+    "profanity_show_text": False,
+    "lock_whitelists": {}, "forced_channels": [], "forced_text": "برای پیام دادن اول عضو کانال شو.",
+    "forced_whitelist": [],
+    "offline_contacts_only": False, "offline_window": "", "human_button_text": "",
+    "ai_knowledge_channel": "", "ai_only_offline": False, "ai_handoff_text": "",
+    "comment_channels": [], "comment_text": "🌹", "comment_delay_min": 0,
+    "channel_schedule": [], "channel_pin_delay_days": 0, "channel_target": "",
+    "auto_delete_hours": 0, "gif_autoplay": True, "clipboard": "",
+    "wallets": [], "optin_mentions": [], "watched_channels": [],
+    "reports_group_id": None, "theme": "dark", "timezone": "Asia/Tehran",
+    "group_welcome": "خوش اومدی {name}! قوانین گروه رو رعایت کن.",
+    "group_captcha": False, "group_antispam": True, "group_filters": [],
+    "anon_enabled": True, "animation_type": "",
 }
 
 

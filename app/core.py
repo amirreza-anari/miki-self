@@ -64,7 +64,7 @@ ALIASES = {
     "q": "quickfwd", "fquick": "quickfwd", "reaction": "reactioncmd",
     "ری": "reactioncmd", "ثبت": "story", "ویس": "voiceinvite",
     "استاپ": "stopvoice", "اتومنش": "automention", "اتوسین": "autoseen",
-    "سین": "seenall", "بکاپ": "backup", "دریافت": "getcomments",
+    "سین همه": "seenall", "بکاپ": "backup", "دریافت": "getcomments",
     "ربات": "groupbot", "سکوت": "muteall", "mutelist": "mutelist",
     "ریپورت": "report", "offline": "offlinecmd",
     "image": "imagecmd", "gif": "gifcmd", "ذخیره": "save",
@@ -81,6 +81,27 @@ ALIASES = {
     "قرعه": "lottery", "like": "like", "گزارشات": "reports", "reports": "reports",
 }
 
+ALIASES.update({
+ "ابشاری":"anim_waterfall","تایپی":"anim_typing","موجی":"anim_wave","قلبی":"anim_heart",
+ "تبدیل به ویس":"tovoice","تبدیل به اهنگ":"tosong","تغییر صدا":"voicechange",
+ "متن عکس":"ocr","عکس به pdf":"photopdf","pdf به عکس":"pdfphoto",
+ "تبدیل به گیف":"togif","متن به گیف":"textgif","متن به ورد":"texttool",
+ "افزودن کانال":"addchannel","حذف کانال":"delchannel","کانال ها":"listchannels",
+ "کانال تصادفی":"randomchannel","وایت لیست":"whitelist","ضد فحش":"antiprofanity",
+ "قفل پی وی":"lock","قفل عکس چت":"lockphoto","قفل سنجاق":"lockpin","قفل عنوان":"locktitle",
+ "حذف سکوت همگانی":"unmuteall","تگ ادمین":"tagadmins","تگ همه":"tagoptin",
+ "حذف پیام های ارسالی":"delsent","تایید":"confirm","پاکسازی اکانت":"cleanupaccount",
+ "love":"love","shans":"shans","fun":"fun","fun2":"fun","movie":"movie","topmovies":"movie",
+ "arabic":"tr_ar","turkish":"tr_tr","russian":"tr_ru","chinese":"tr_zh",
+ "german":"tr_de","french":"tr_fr","spanish":"tr_es","english":"tr_en","fin":"translate",
+ "گیت دانلود":"gitdl","گیت یوزر":"github","ولت ها":"wallets","افزودن ولت":"addwallet",
+ "حذف ولت":"delwallet","پنل ولت":"wallets","درباره خطا":"lasterror",
+ "تنظیم کانال زمانبندی":"channelschedule","زمانبندی کانال":"channelschedule",
+ "تنظیم فوتر کانال":"footer","autofooter":"footer","ثبت استوری":"storypost",
+ "پروفایل ذخیره":"presetsave","پروفایل":"preset","نام مستعار":"aliasadd",
+ "سرچ ترب":"torob","قیمت استارز":"stars","قیمت پرمیوم":"premium",
+ "ری اکشن رگباری":"reactioncmd","جواب فوروارد":"quickfwd",
+})
 ON_WORDS = {"روشن", "on", "فعال", "1", "true"}
 OFF_WORDS = {"خاموش", "off", "غیرفعال", "0", "false"}
 
@@ -194,5 +215,6 @@ MENU_TEXT = """🤖 Miki Self — منو (پیشوند دستورها: .)
 پاسخ خودکار: .جواب ثبت <کلمه> = <متن> .offline .فوتر
 سرگرمی: .dice .dart .basketball .football .bowling .slot .flip .rand .joke .fal .dooz .kalame .hokm
 هوش مصنوعی: .setaikey .ai
-پاکسازی و بکاپ: .پاکسازی .بکاپ .restore
+پاکسازی و بکاپ: .پاکسازی .بکاپ .restore .حذف پیام های ارسالی
+انیمیشن: .ابشاری .تایپی .موجی .قلبی | رسانه: .تبدیل به ویس .تبدیل به اهنگ .تغییر صدا .متن عکس
 """
