@@ -40,7 +40,7 @@ async function api(action, key, value){
     headers:{'Content-Type':'application/x-www-form-urlencoded'},
     body:new URLSearchParams({initData:tg.initData,action,key:key||'',
       value:value===undefined?'':JSON.stringify(value)})});
-  S = await r.json(); return S;
+  if(!r.ok) throw new Error(r.status); S = await r.json(); return S;
 }
 function esc(x){return String(x??'').replace(/[&<>"]/g,
   c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -100,6 +100,8 @@ async function addQuick(){
     document.getElementById('qv').value;
   await api('set','manual_replies',replies);
   await api('set','manual_reply_enabled',true);openModule('quick');}
-api('get').then(dashboard);
+api('get').then(dashboard).catch(e=>{
+  document.getElementById('app').innerHTML =
+   '<p class=err>اتصال به پنل برقرار نشد. از داخل ربات مدیریت دوباره بازش کن.</p>';});
 </script>
 """

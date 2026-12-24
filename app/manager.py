@@ -64,16 +64,16 @@ async def run_manager():
             return
         panel_url = os.environ.get("PANEL_URL", "").rstrip("/")
         if panel_url:
-            from telethon.tl.types import (ButtonTypeSimpleWebView,
-                                           KeyboardButton,
+            # Inline webview button: unlike the simple reply-keyboard
+            # webview, this passes signed initData to the Mini App.
+            from telethon.tl.types import (InlineButtonTypeWebView,
                                            KeyboardButtonRow,
-                                           ReplyKeyboardMarkup)
-            markup = ReplyKeyboardMarkup(
-                rows=[KeyboardButtonRow(buttons=[
-                    KeyboardButton("📱 پنل مدیریت",
-                                   ButtonTypeSimpleWebView(
-                                       f"{panel_url}/app"))])],
-                resize=True)
+                                           KeyboardInlineButton,
+                                           ReplyInlineMarkup)
+            markup = ReplyInlineMarkup(rows=[KeyboardButtonRow(buttons=[
+                KeyboardInlineButton(
+                    "📱 پنل مدیریت",
+                    InlineButtonTypeWebView(f"{panel_url}/app"))])])
             await event.respond("🤖 پنل مدیریت سلف", buttons=markup)
         await event.respond("🤖 پنل مدیریت سلف",
                             buttons=menu_buttons(load_settings()))

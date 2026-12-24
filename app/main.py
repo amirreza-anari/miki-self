@@ -390,7 +390,10 @@ async def handle_command(client, event, name, args):
         await reply(event, "🃏 حکم: " + random.choice(
             ["دل ❤️", "خشت ♦️", "گشنیز ♣️", "پیک ♠️"]))
     elif name == "story":
-        await reply(event, "ثبت استوری از پنل مدیریت فعال می‌شه.")
+        settings["save_stories"] = not settings.get("save_stories")
+        persist()
+        await reply(event, "ذخیره استوری مخاطبین: " +
+                    ("روشن" if settings["save_stories"] else "خاموش"))
     elif name == "footer":
         settings["channel_footer"] = args
         settings["auto_footer"] = bool(args)
@@ -517,7 +520,24 @@ async def handle_command(client, event, name, args):
     elif name == "pack":
         await reply(event, "پک استیکر: روی استیکر ریپلای کن و .استیکر بزن.")
     elif name == "texttool":
-        await reply(event, features.fancy(args, "bold"))
+        import io, zipfile
+        buf = io.BytesIO()
+        xml = ('<?xml version="1.0"?><w:document xmlns:w='
+               '"http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+               f'<w:body><w:p><w:r><w:t>{args}</w:t></w:r></w:p>'
+               '</w:body></w:document>')
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("[Content_Types].xml",
+                '<?xml version="1.0"?><Types xmlns="http://schemas.'
+                'openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType='
+                '"application/vnd.openxmlformats-officedocument.'
+                'wordprocessingml.document.main+xml"/></Types>')
+            z.writestr("word/document.xml", xml)
+        buf.seek(0); buf.name = "miki.docx"
+        await client.send_file(event.chat_id, buf)
+        await event.delete()
     elif name == "qrscan":
         await reply(event, "اسکن QR: عکس کد رو بفرست و روی اون ریپلای کن.")
     elif name == "songof":
@@ -533,6 +553,14 @@ async def handle_command(client, event, name, args):
         await reply(event, "کیفیت رسانه از تنظیمات تلگرام تنظیم می‌شه.")
     elif name == "channelcmd":
         await reply(event, "فوتر کانال: .فوتر <متن>")
+    elif name == "reports":
+        from telethon.tl.functions.channels import CreateChannelRequest
+        result = await client(CreateChannelRequest(
+            title="گزارش‌های Miki Self", about="گزارش‌های سلف",
+            megagroup=True, forum=True))
+        await reply(event, "گروه گزارش‌ها ساخته شد.")
+    elif name == "cleanupaccount":
+        await reply(event, "پاکسازی اکانت: .پاکسازی در هر چت پیام‌های خودت رو پاک می‌کنه.")
     elif name == "clip":
         await reply(event, settings.get("clipboard") or "کلیپ‌بورد خالیه.")
     elif name == "prefix":

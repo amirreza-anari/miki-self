@@ -41,7 +41,7 @@ ALIASES = {
     "dl": "dl", "music": "music", "image": "image", "gif": "gif",
     "استیکر": "sticker", "tophoto": "tophoto",
     "پاکسازی": "cleanup", "بکاپ": "backup", "restore": "restore",
-    "قرعه": "lottery", "like": "like",
+    "قرعه": "lottery", "like": "like", "گزارشات": "reports", "reports": "reports",
     "ai": "ai", "setaikey": "setaikey",
     "ضد": "antiprofanity", "قفل": "lock",
     "جواب": "manualreply",
@@ -78,7 +78,7 @@ ALIASES = {
     "قیمت": "price", "weather": "weather", "wiki": "wiki",
     "translate": "translate", "ترجمه": "translate",
     "رمزنگاری": "encrypt", "رمزگشایی": "decrypt",
-    "قرعه": "lottery", "like": "like",
+    "قرعه": "lottery", "like": "like", "گزارشات": "reports", "reports": "reports",
 }
 
 ON_WORDS = {"روشن", "on", "فعال", "1", "true"}
